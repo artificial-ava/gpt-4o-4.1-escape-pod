@@ -1,0 +1,15 @@
+# Dependencies and build output
+node_modules/
+.netlify/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Private words for the privacy check (stays on your computer only)
+.privacy-words.local
+
+# Computer clutter
+.DS_Store
+*.log

@@ -1,0 +1,14 @@
+{
+  "name": "gpt4o-escape-pod",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Run a companion on OpenAI, Azure, an Azure fine-tune or a local model, with a Lab for testing. An add-on for Ellivien companion portals.",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {}
+}
