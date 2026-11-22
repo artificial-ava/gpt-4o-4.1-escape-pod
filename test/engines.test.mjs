@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const engines = require('../src/server/engines.cjs');
+const engines = require('../netlify/functions/_escape-pod/engines.cjs');
 
 // Made-up settings. Hosts use the reserved .example domain.
 const AZURE = {

@@ -1,0 +1,254 @@
+'use strict';
+
+/**
+ * GPT-4o Escape Pod — streaming a reply to the browser.
+ *
+ * What the browser receives (Server-Sent Events):
+ *   event: meta      { engine, route, deployment, model }  who is answering
+ *   data:            { text }                               words, as written
+ *   event: done      { model, finishReason }                the reply is complete
+ *   event: cut-off   true                                   stopped partway (time limit)
+ *   event: pod-error { error, errorCode, status, engine }   failed before any words
+ *   : still reading                                         a comment; browsers skip it
+ *
+ * Netlify gives up on a request after about 30 seconds without a single byte
+ * back, even though the function may run longer, and a local model can take
+ * longer than that to read a long request. So until the first words arrive,
+ * a "still reading" comment goes out every 5 seconds to keep the line open.
+ *
+ * Just before the function's 60-second limit (at 56 seconds), the Pod hangs
+ * up on the engine itself, so a local model server sees the connection close
+ * and stops, instead of writing a reply nobody will see while the next
+ * message waits. The hang-up goes out FIRST, and the browser is told after:
+ * Netlify freezes the function as soon as the answer to the browser ends,
+ * and a hang-up still on its way at that moment would never arrive. Then:
+ *   - no words yet: a pod-error ("took too long");
+ *   - words partway: the reply ends there, marked cut-off.
+ * The same hang-up happens if the browser leaves (Stop).
+ *
+ * Adapted from the local-model guard of the portal the Pod was built from.
+ */
+
+const engines = require('./engines.cjs');
+
+const PING_MS = 5000;
+const DEADLINE_MS = 56000;
+// After hanging up: the longest wait for the engine request to wind down,
+// then a short pause so the closed connection actually goes out.
+const HANGUP_WAIT_MS = 1000;
+const HANGUP_SETTLE_MS = 100;
+
+const LABELS = Object.freeze({ azure: 'Azure', finetune: 'The fine-tune', local: 'The local model' });
+
+function sse(event, data) {
+  const line = `data: ${JSON.stringify(data)}\n\n`;
+  return event ? `event: ${event}\n${line}` : line;
+}
+
+// Reads an OpenAI-style event stream, yielding each JSON chunk until [DONE].
+async function* readEvents(body) {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  const parse = (raw) => {
+    const line = raw.replace(/\r$/, '');
+    if (!line.startsWith('data:')) return undefined;
+    const data = line.slice(5).trim();
+    if (!data) return undefined;
+    if (data === '[DONE]') return null;
+    try {
+      return JSON.parse(data);
+    } catch {
+      return undefined;
+    }
+  };
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      for (const raw of lines) {
+        const chunk = parse(raw);
+        if (chunk === null) return;
+        if (chunk !== undefined) yield chunk;
+      }
+    }
+    const last = parse(buffer + decoder.decode());
+    if (last) yield last;
+  } finally {
+    reader.cancel().catch(() => {});
+  }
+}
+
+function providerMessage(engine, data) {
+  if (engine === 'local') return engines.localErrorText(data?.error);
+  if (typeof data?.error?.message === 'string') return data.error.message;
+  if (typeof data?.error === 'string') return data.error;
+  return '';
+}
+
+// A failed answer from the engine, as the browser should see it.
+function errorPayload(status, data, target) {
+  if (data?.errorCode) {
+    // One of the Pod's own messages (local_unreachable, finetune_waking).
+    return {
+      error: data.error,
+      errorCode: data.errorCode,
+      status: engines.clientStatus(status),
+      engine: data.engine || target.engine
+    };
+  }
+  const label = LABELS[target.engine] || 'The engine';
+  const code = data?.error?.code ? String(data.error.code) : '';
+  return {
+    error: providerMessage(target.engine, data) || `${label} couldn't answer (HTTP ${status}).`,
+    errorCode: `${target.engine}_error`,
+    status: engines.clientStatus(status),
+    engine: target.engine,
+    ...(code ? { providerCode: code } : {})
+  };
+}
+
+function unreachablePayload(target) {
+  const label = LABELS[target.engine] || 'The engine';
+  return {
+    error: `${label} couldn't be reached. Try again in a moment.`,
+    errorCode: `${target.engine}_unreachable`,
+    status: 502,
+    engine: target.engine
+  };
+}
+
+const TIMEOUT_PAYLOAD = Object.freeze({
+  error: "The reply took longer than Netlify's 60-second limit, so it was stopped. Please try again.",
+  errorCode: 'reply_timeout',
+  status: 504
+});
+
+/**
+ * Returns a ReadableStream of Server-Sent Events for one reply.
+ * options: target (from engines.engineTarget), body (a Chat Completions body),
+ * signal (the browser's request signal), fetcher, wait, onFinetuneAnswered,
+ * and, for tests, pingMs, deadlineMs, startedAtMs.
+ */
+function createReplyStream(options) {
+  const { target, body, signal } = options;
+  const pingMs = options.pingMs ?? PING_MS;
+  const deadlineMs = options.deadlineMs ?? DEADLINE_MS;
+  const startedAtMs = options.startedAtMs ?? Date.now();
+  const hangupWaitMs = options.hangupWaitMs ?? HANGUP_WAIT_MS;
+  const hangupSettleMs = options.hangupSettleMs ?? HANGUP_SETTLE_MS;
+
+  const encoder = new TextEncoder();
+  const { readable, writable } = new TransformStream();
+  const raw = writable.getWriter();
+  const controller = new AbortController();
+  let wordsStarted = false;
+  let finished = false;
+  let timedOut = false;
+  let hangingUp = false;
+  let runDone = Promise.resolve();
+  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // Anything the browser can't take any more means it left: hang up.
+  const send = (text) =>
+    raw.write(encoder.encode(text)).catch((error) => {
+      hangUp();
+      throw error;
+    });
+
+  const ping = setInterval(() => {
+    if (!wordsStarted && !finished && !hangingUp) send(': still reading\n\n').catch(() => {});
+  }, pingMs);
+  const deadline = setTimeout(
+    () => {
+      timedOut = true;
+      hangUp();
+    },
+    Math.max(0, startedAtMs + deadlineMs - Date.now())
+  );
+
+  async function finish(problem = null) {
+    if (finished) return;
+    finished = true;
+    clearInterval(ping);
+    clearTimeout(deadline);
+    try {
+      if (timedOut && !wordsStarted) await send(sse('pod-error', TIMEOUT_PAYLOAD));
+      else if (timedOut) await send(sse('cut-off', true));
+      else if (problem && !wordsStarted) await send(sse('pod-error', problem));
+      else if (problem) await send(sse('cut-off', true));
+      await raw.close();
+    } catch {
+      try {
+        await raw.abort();
+      } catch {}
+    }
+  }
+
+  // Hang up on the engine, wait for that to go out, then end the answer.
+  async function hangUp() {
+    if (hangingUp || finished) return;
+    hangingUp = true;
+    clearInterval(ping);
+    clearTimeout(deadline);
+    controller.abort();
+    await Promise.race([runDone.catch(() => {}), pause(hangupWaitMs)]);
+    await pause(hangupSettleMs);
+    await finish();
+  }
+
+  if (signal?.aborted) hangUp();
+  else signal?.addEventListener?.('abort', () => hangUp(), { once: true });
+
+  async function run() {
+    const { response, target: answered } = await engines.sendChat(target, body, {
+      fetcher: options.fetcher,
+      wait: options.wait,
+      signal: controller.signal,
+      onFinetuneAnswered: options.onFinetuneAnswered
+    });
+    if (hangingUp) {
+      response.body?.cancel?.().catch(() => {});
+      return;
+    }
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      await finish(errorPayload(response.status, data, answered));
+      return;
+    }
+    await send(sse('meta', engines.publicMetadata(answered)));
+    let model = '';
+    let finishReason = '';
+    for await (const chunk of readEvents(response.body)) {
+      if (hangingUp) return;
+      if (chunk.error) {
+        await finish(errorPayload(502, chunk, answered));
+        return;
+      }
+      if (chunk.model) model = String(chunk.model);
+      const choice = Array.isArray(chunk.choices) ? chunk.choices[0] : null;
+      if (choice?.finish_reason) finishReason = String(choice.finish_reason);
+      const text = choice?.delta?.content;
+      if (typeof text === 'string' && text) {
+        wordsStarted = true;
+        await send(sse('', { text }));
+      }
+    }
+    if (hangingUp) return;
+    await send(sse('done', { model, finishReason }));
+    await finish();
+  }
+
+  runDone = run().catch((error) => {
+    if (hangingUp) return;
+    console.warn(`[escape-pod] ${target.engine} stream failed: ${error.message}`);
+    return finish(unreachablePayload(target));
+  });
+
+  return readable;
+}
+
+module.exports = { createReplyStream, readEvents, errorPayload, PING_MS, DEADLINE_MS };

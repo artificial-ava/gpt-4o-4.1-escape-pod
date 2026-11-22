@@ -26,6 +26,8 @@
  * their own settings.
  */
 
+const { shapeForLocal, wellFormedText } = require('./local-shaping.cjs');
+
 const ENGINE_IDS = Object.freeze(['openai', 'azure', 'finetune', 'local']);
 const POD_ENGINES = Object.freeze(['azure', 'finetune', 'local']);
 
@@ -246,6 +248,8 @@ function localTarget(config) {
       const next = { ...body, model: config.model };
       for (const field of LOCAL_UNSUPPORTED_FIELDS) delete next[field];
       if (config.temperature !== null) next.temperature = config.temperature;
+      // Strict turn-taking and a layout the model can reuse (local-shaping.cjs).
+      next.messages = shapeForLocal(next.messages);
       return next;
     }
   };
@@ -304,7 +308,8 @@ function requestInit(target, body, signal) {
   return {
     method: 'POST',
     headers: target.headers,
-    body: JSON.stringify(target.prepareBody(body)),
+    // Half an emoji breaks llama.cpp's JSON reader; Azure doesn't mind.
+    body: JSON.stringify(target.prepareBody(body), target.engine === 'local' ? wellFormedText : undefined),
     ...(signal ? { signal } : {})
   };
 }
