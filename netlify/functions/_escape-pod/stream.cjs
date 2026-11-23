@@ -11,6 +11,13 @@
  *   event: pod-error { error, errorCode, status, engine }   failed before any words
  *   : still reading                                         a comment; browsers skip it
  *
+ * Azure, the fine-tune and local models answer in the Chat Completions
+ * format; OpenAI answers in the Responses format, whose events are read
+ * here by name: response.output_text.delta (and response.refusal.delta)
+ * carry words, response.completed and response.incomplete end the reply,
+ * response.failed and error are failures. A done event's finishReason is
+ * "length" when the reply stopped at the reply-length limit.
+ *
  * Netlify gives up on a request after about 30 seconds without a single byte
  * back, even though the function may run longer, and a local model can take
  * longer than that to read a long request. So until the first words arrive,
@@ -38,7 +45,12 @@ const DEADLINE_MS = 56000;
 const HANGUP_WAIT_MS = 1000;
 const HANGUP_SETTLE_MS = 100;
 
-const LABELS = Object.freeze({ azure: 'Azure', finetune: 'The fine-tune', local: 'The local model' });
+const LABELS = Object.freeze({
+  openai: 'OpenAI',
+  azure: 'Azure',
+  finetune: 'The fine-tune',
+  local: 'The local model'
+});
 
 function sse(event, data) {
   const line = `data: ${JSON.stringify(data)}\n\n`;
@@ -126,6 +138,57 @@ const TIMEOUT_PAYLOAD = Object.freeze({
   errorCode: 'reply_timeout',
   status: 504
 });
+
+// One Chat Completions chunk (Azure, the fine-tune, local models).
+function readChatChunk(chunk, state) {
+  if (chunk.error) return { problem: chunk };
+  if (chunk.model) state.model = String(chunk.model);
+  const choice = Array.isArray(chunk.choices) ? chunk.choices[0] : null;
+  if (choice?.finish_reason) state.finishReason = String(choice.finish_reason);
+  const text = choice?.delta?.content;
+  return { text: typeof text === 'string' ? text : '' };
+}
+
+// One Responses event (OpenAI).
+function readResponsesChunk(chunk, state) {
+  const type = String(chunk.type || '');
+  if (chunk.response?.model) state.model = String(chunk.response.model);
+  switch (type) {
+    case 'response.output_text.delta':
+    case 'response.refusal.delta':
+      return { text: typeof chunk.delta === 'string' ? chunk.delta : '' };
+    case 'response.completed':
+      state.ended = true;
+      state.finishReason = chunk.response?.status === 'incomplete' ? 'length' : 'stop';
+      return {};
+    case 'response.incomplete': {
+      state.ended = true;
+      const reason = String(chunk.response?.incomplete_details?.reason || '');
+      state.finishReason = /max_output_tokens/.test(reason) ? 'length' : reason || 'incomplete';
+      return {};
+    }
+    case 'response.failed':
+      return {
+        problem: {
+          error: {
+            message: chunk.response?.error?.message || 'OpenAI could not finish the reply.',
+            code: chunk.response?.error?.code || 'response_failed'
+          }
+        }
+      };
+    case 'error':
+      return {
+        problem: {
+          error: {
+            message: chunk.message || chunk.error?.message || 'OpenAI reported an error.',
+            code: chunk.code || chunk.error?.code || 'error'
+          }
+        }
+      };
+    default:
+      return {};
+  }
+}
 
 /**
  * Returns a ReadableStream of Server-Sent Events for one reply.
@@ -220,25 +283,28 @@ function createReplyStream(options) {
       return;
     }
     await send(sse('meta', engines.publicMetadata(answered)));
-    let model = '';
-    let finishReason = '';
+    const reader = answered.protocol === 'responses' ? readResponsesChunk : readChatChunk;
+    const state = { model: '', finishReason: '', ended: false };
     for await (const chunk of readEvents(response.body)) {
       if (hangingUp) return;
-      if (chunk.error) {
-        await finish(errorPayload(502, chunk, answered));
+      const step = reader(chunk, state);
+      if (step.problem) {
+        await finish(errorPayload(502, step.problem, answered));
         return;
       }
-      if (chunk.model) model = String(chunk.model);
-      const choice = Array.isArray(chunk.choices) ? chunk.choices[0] : null;
-      if (choice?.finish_reason) finishReason = String(choice.finish_reason);
-      const text = choice?.delta?.content;
-      if (typeof text === 'string' && text) {
+      if (step.text) {
         wordsStarted = true;
-        await send(sse('', { text }));
+        await send(sse('', { text: step.text }));
       }
+      if (state.ended) break;
     }
     if (hangingUp) return;
-    await send(sse('done', { model, finishReason }));
+    if (answered.protocol === 'responses' && !state.ended) {
+      // The stream stopped without OpenAI saying the reply was finished.
+      await finish(unreachablePayload(answered));
+      return;
+    }
+    await send(sse('done', { model: state.model, finishReason: state.finishReason }));
     await finish();
   }
 

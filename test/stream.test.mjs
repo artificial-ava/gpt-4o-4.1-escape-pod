@@ -385,10 +385,120 @@ test('bad requests get a clear 400', async () => {
   assert.equal((await noArray.json()).errorCode, 'invalid_messages');
 });
 
-test('OpenAI is sent back to the portal’s own proxy', async () => {
-  const response = await handleStream(request({ messages: MESSAGES }), { env: {} });
-  assert.equal(response.status, 400);
-  assert.equal((await response.json()).errorCode, 'openai_not_pod');
+// ── OpenAI (Responses format) ──────────────────────────────────────────────
+
+const portalConfig = require('./fixtures/ellivien/openai-model-config.js');
+const OPENAI = { OPENAI_API_KEY: 'test-openai-key', OPENAI_MODEL: 'gpt-4o-2024-11-20', ESCAPE_POD_ENGINE: 'openai' };
+const ev = (type, fields = {}) => `event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`;
+const openaiWords = (...words) => [
+  ev('response.created', { response: { model: 'gpt-4o-2024-11-20', status: 'in_progress' } }),
+  ...words.map((delta) => ev('response.output_text.delta', { delta })),
+  ev('response.completed', { response: { model: 'gpt-4o-2024-11-20', status: 'completed' } })
+];
+const openaiOptions = (fetcher) => ({ env: OPENAI, fetcher, buildResponseRequest: portalConfig.buildResponseRequest, wait: noWait, ...FAST });
+
+test('OpenAI streams through the Pod, built exactly as the portal would build it', async () => {
+  const { fetcher, log } = fakeEngine([{ parts: openaiWords('Hello ', 'from ', 'OpenAI') }]);
+  const response = await handleStream(
+    request({ messages: MESSAGES, reasoningEffort: 'medium', verbosity: 'high' }),
+    openaiOptions(fetcher)
+  );
+  const out = await collect(response.body);
+  assert.equal(out.words, 'Hello from OpenAI');
+  assert.deepEqual(out.events.at(-1), { event: 'done', data: { model: 'gpt-4o-2024-11-20', finishReason: 'stop' } });
+  assert.equal(log.calls[0].url, 'https://api.openai.com/v1/responses');
+  assert.equal(log.calls[0].headers.Authorization, 'Bearer test-openai-key');
+  const expected = portalConfig.buildResponseRequest({ messages: MESSAGES, reasoningEffort: 'medium', verbosity: 'high' }, OPENAI);
+  assert.deepEqual(log.calls[0].body, { ...expected, stream: true });
+});
+
+test('OpenAI: stopping at the reply-length limit is reported, with the words kept', async () => {
+  const { fetcher } = fakeEngine([
+    {
+      parts: [
+        ev('response.output_text.delta', { delta: 'A long story that' }),
+        ev('response.incomplete', {
+          response: { model: 'gpt-4o-2024-11-20', status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' } }
+        })
+      ]
+    }
+  ]);
+  const out = await collect((await handleStream(request({ messages: MESSAGES }), openaiOptions(fetcher))).body);
+  assert.equal(out.words, 'A long story that');
+  assert.equal(out.events.at(-1).data.finishReason, 'length');
+});
+
+test('OpenAI: a refusal is shown as the reply, as the portal’s own proxy does', async () => {
+  const { fetcher } = fakeEngine([
+    { parts: [ev('response.refusal.delta', { delta: "I can't help with that." }), ev('response.completed', { response: { status: 'completed' } })] }
+  ]);
+  const out = await collect((await handleStream(request({ messages: MESSAGES }), openaiOptions(fetcher))).body);
+  assert.equal(out.words, "I can't help with that.");
+});
+
+test('OpenAI: a failure before any words arrives as one clear error', async () => {
+  for (const failure of [
+    ev('response.failed', { response: { error: { code: 'server_error', message: 'The model failed to generate a response.' } } }),
+    ev('error', { code: 'rate_limit_exceeded', message: 'Slow down.' })
+  ]) {
+    const { fetcher } = fakeEngine([{ parts: [failure] }]);
+    const out = await collect((await handleStream(request({ messages: MESSAGES }), openaiOptions(fetcher))).body);
+    assert.deepEqual(out.names, ['meta', 'pod-error']);
+    assert.equal(out.events[1].data.engine, 'openai');
+    assert.ok(out.events[1].data.providerCode);
+  }
+});
+
+test('OpenAI: a failure after some words marks the reply cut off', async () => {
+  const { fetcher } = fakeEngine([
+    { parts: [ev('response.output_text.delta', { delta: 'Half a ' }), ev('error', { message: 'Connection reset' })] }
+  ]);
+  const out = await collect((await handleStream(request({ messages: MESSAGES }), openaiOptions(fetcher))).body);
+  assert.equal(out.words, 'Half a ');
+  assert.equal(out.names.at(-1), 'cut-off');
+});
+
+test('OpenAI: a stream that ends without "finished" is not passed off as complete', async () => {
+  const { fetcher } = fakeEngine([{ parts: [ev('response.output_text.delta', { delta: 'Partial' })] }]);
+  const out = await collect((await handleStream(request({ messages: MESSAGES }), openaiOptions(fetcher))).body);
+  assert.equal(out.names.includes('done'), false);
+  assert.equal(out.names.at(-1), 'cut-off');
+});
+
+test('OpenAI: busy → wait → one more try, and never a different engine', async () => {
+  const { fetcher, log } = fakeEngine([json(429, { error: { message: 'Rate limit' } }), { parts: openaiWords('OK') }]);
+  const out = await collect((await handleStream(request({ messages: MESSAGES }), openaiOptions(fetcher))).body);
+  assert.equal(out.words, 'OK');
+  assert.equal(log.calls.length, 2);
+  assert.ok(log.calls.every((call) => call.url === 'https://api.openai.com/v1/responses'));
+});
+
+test('OpenAI: a rejected key is reported as a server problem, not a sign-in problem', async () => {
+  const { fetcher } = fakeEngine([json(401, { error: { message: 'Incorrect API key provided' } })]);
+  const out = await collect((await handleStream(request({ messages: MESSAGES }), openaiOptions(fetcher))).body);
+  assert.equal(out.events[0].data.status, 502);
+  assert.equal(out.events[0].data.error, 'Incorrect API key provided');
+});
+
+test('OpenAI: the 56-second guard and pings apply too', async () => {
+  const { fetcher, log } = fakeEngine([{ neverAnswer: true }]);
+  const out = await collect((await handleStream(request({ messages: MESSAGES }), openaiOptions(fetcher))).body);
+  assert.equal(log.hungUp, true);
+  assert.ok(out.pings >= 2);
+  assert.equal(out.events.at(-1).data.errorCode, 'reply_timeout');
+});
+
+test('OpenAI without a key names the missing setting before anything is sent', async () => {
+  const response = await handleStream(request({ messages: MESSAGES }), { env: { ESCAPE_POD_ENGINE: 'openai' } });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).errorCode, 'openai_not_configured');
+});
+
+test('the add-on hook reaches OpenAI too', async () => {
+  const { fetcher, log } = fakeEngine([{ parts: openaiWords('Hi') }]);
+  const hooks = { prepareMessages: async (messages) => [messages[0], { role: 'system', content: 'Fragment' }, ...messages.slice(1)] };
+  await collect((await handleStream(request({ messages: MESSAGES }), { ...openaiOptions(fetcher), hooks })).body);
+  assert.equal(log.calls[0].body.input[1].content, 'Fragment');
 });
 
 test('missing settings are named before anything is sent', async () => {

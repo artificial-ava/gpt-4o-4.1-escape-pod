@@ -6,7 +6,11 @@
  * Decides where a companion's message goes and builds the request for it.
  *
  * Engines:
- *   - "openai":   handled by the portal's own openai-proxy, not by the Pod.
+ *   - "openai":   OpenAI's Responses API. Replies shown all at once keep the
+ *                 portal's own openai-proxy; streamed replies come through the
+ *                 Pod, with the request built by the portal's own
+ *                 openai-model-config.js (buildResponseRequest), so the model,
+ *                 reasoning and verbosity settings are exactly the portal's.
  *   - "azure":    an Azure OpenAI deployment (Chat Completions), with an
  *                 optional backup deployment of the SAME model in another
  *                 region, used only when the main one is busy or failing.
@@ -29,9 +33,9 @@
 const { shapeForLocal, wellFormedText } = require('./local-shaping.cjs');
 
 const ENGINE_IDS = Object.freeze(['openai', 'azure', 'finetune', 'local']);
-const POD_ENGINES = Object.freeze(['azure', 'finetune', 'local']);
 
 const DEFAULT_AZURE_API_VERSION = '2024-10-21';
+const OPENAI_RESPONSES_URL = 'https://api.openai.com/v1/responses';
 const DEFAULT_MAX_OUTPUT_TOKENS = 4000;
 const AZURE_TIMEOUT_MS = 30000;
 // A local model can take a while to read a long prompt before its first word.
@@ -216,9 +220,55 @@ function chatBody(messages, env = process.env) {
   return { messages, max_tokens: maxOutputTokens(env) };
 }
 
+// The request for one message. OpenAI's is built by the portal's own
+// openai-model-config.js, which sits one folder up from _escape-pod/.
+function loadPortalModelConfig() {
+  try {
+    return require('../openai-model-config.js');
+  } catch (error) {
+    throw new EngineError(
+      'openai_config_missing',
+      "The portal's netlify/functions/openai-model-config.js wasn't found next to the Escape Pod's _escape-pod folder, so streamed OpenAI replies can't be built.",
+      500,
+      'openai'
+    );
+  }
+}
+
+function requestBody(target, payload = {}, env = process.env, deps = {}) {
+  if (!Array.isArray(payload.messages)) {
+    throw new EngineError('invalid_messages', 'messages must be an array', 400);
+  }
+  if (target.engine !== 'openai') return chatBody(payload.messages, env);
+  const build = deps.buildResponseRequest || loadPortalModelConfig().buildResponseRequest;
+  return build(
+    { messages: payload.messages, reasoningEffort: payload.reasoningEffort, verbosity: payload.verbosity },
+    env
+  );
+}
+
+function openaiTarget(env) {
+  const apiKey = setting(env, 'OPENAI_API_KEY');
+  if (!apiKey) throw notConfigured('openai', 'OpenAI', ['OPENAI_API_KEY']);
+  return {
+    engine: 'openai',
+    protocol: 'responses',
+    route: 'primary',
+    deployment: '',
+    timeoutMs: AZURE_TIMEOUT_MS,
+    url: OPENAI_RESPONSES_URL,
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    backup: null,
+    prepareBody(body) {
+      return body;
+    }
+  };
+}
+
 function azureTarget(config, route, engine = 'azure') {
   return {
     engine,
+    protocol: 'chat',
     route,
     deployment: config.deployment,
     timeoutMs: AZURE_TIMEOUT_MS,
@@ -238,6 +288,7 @@ function azureTarget(config, route, engine = 'azure') {
 function localTarget(config) {
   return {
     engine: 'local',
+    protocol: 'chat',
     route: 'primary',
     deployment: config.model,
     timeoutMs: LOCAL_TIMEOUT_MS,
@@ -270,14 +321,7 @@ function engineTarget(engine, env = process.env) {
   if (!id) {
     throw new EngineError('unknown_engine', `Unknown engine "${String(engine)}".`, 400);
   }
-  if (id === 'openai') {
-    throw new EngineError(
-      'openai_not_pod',
-      'OpenAI messages go through the portal’s own openai-proxy, not the Escape Pod.',
-      400,
-      'openai'
-    );
-  }
+  if (id === 'openai') return openaiTarget(env);
   if (id === 'local') {
     const config = localConfig(env);
     if (!config.enabled) {
@@ -371,9 +415,10 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  *   - finetune: one try. Azure's "not there yet" answers (404, or 400
  *     BadRequestForDependentService) become "still waking up".
  *     `options.onFinetuneAnswered` is called after a successful answer.
- *   - azure: try; if busy or failing (408/429/5xx), wait briefly and try once
- *     more; if it still fails and a backup is set up, try the backup. A
- *     timeout skips the second try and goes straight to the backup.
+ *   - azure and openai: try; if busy or failing (408/429/5xx), wait briefly
+ *     and try once more; if it still fails and a backup is set up (Azure
+ *     only), try the backup. A timeout skips the second try and goes
+ *     straight to the backup.
  * Never switches engine or model. Returns { response, target }, where target
  * is the one that answered (or the last one tried).
  */
@@ -495,7 +540,6 @@ function publicMetadata(target, responseModel = '') {
 
 module.exports = {
   ENGINE_IDS,
-  POD_ENGINES,
   DEFAULT_AZURE_API_VERSION,
   AZURE_UNSUPPORTED_FIELDS,
   LOCAL_UNSUPPORTED_FIELDS,
@@ -509,6 +553,7 @@ module.exports = {
   maxOutputTokens,
   publicStatus,
   chatBody,
+  requestBody,
   engineTarget,
   requestInit,
   fetchWithTimeout,

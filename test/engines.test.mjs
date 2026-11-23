@@ -63,8 +63,58 @@ test('the configured engine defaults to OpenAI', () => {
   assert.equal(engines.configuredEngine({ ESCAPE_POD_ENGINE: 'local' }), 'local');
 });
 
-test('OpenAI is left to the portal’s own proxy', () => {
-  assert.throws(() => engines.engineTarget('openai', {}), { code: 'openai_not_pod' });
+test('OpenAI: the Responses address, a bearer key, no backup', () => {
+  const target = engines.engineTarget('openai', { OPENAI_API_KEY: 'test-openai-key' });
+  assert.equal(target.url, 'https://api.openai.com/v1/responses');
+  assert.equal(target.protocol, 'responses');
+  assert.equal(target.headers.Authorization, 'Bearer test-openai-key');
+  assert.equal(target.backup, null);
+});
+
+test('OpenAI without a key names the missing setting', () => {
+  assert.throws(
+    () => engines.engineTarget('openai', {}),
+    (error) => error.code === 'openai_not_configured' && /OPENAI_API_KEY/.test(error.message)
+  );
+});
+
+test('OpenAI requests are built by the portal’s own openai-model-config.js', () => {
+  const require2 = createRequire(import.meta.url);
+  const portalConfig = require2('./fixtures/ellivien/openai-model-config.js');
+  const target = engines.engineTarget('openai', { OPENAI_API_KEY: 'k' });
+  const env = { OPENAI_API_KEY: 'k', OPENAI_MODEL: 'gpt-4o-2024-11-20' };
+  const body = engines.requestBody(target, { messages: MESSAGES, reasoningEffort: 'high', verbosity: 'low' }, env, {
+    buildResponseRequest: portalConfig.buildResponseRequest
+  });
+  // Exactly what the portal's own proxy would send for the same message.
+  assert.deepEqual(body, portalConfig.buildResponseRequest({ messages: MESSAGES, reasoningEffort: 'high', verbosity: 'low' }, env));
+  assert.equal(body.model, 'gpt-4o-2024-11-20');
+  assert.equal(body.store, false);
+});
+
+test('OpenAI reasoning and verbosity choices pass through on models that use them', () => {
+  const require2 = createRequire(import.meta.url);
+  const portalConfig = require2('./fixtures/ellivien/openai-model-config.js');
+  const target = engines.engineTarget('openai', { OPENAI_API_KEY: 'k' });
+  const body = engines.requestBody(
+    target,
+    { messages: MESSAGES, reasoningEffort: 'high', verbosity: 'low' },
+    { OPENAI_MODEL: 'gpt-5.5' },
+    { buildResponseRequest: portalConfig.buildResponseRequest }
+  );
+  assert.deepEqual(body.reasoning, { effort: 'high' });
+  assert.deepEqual(body.text, { verbosity: 'low' });
+});
+
+test('without the portal’s openai-model-config.js, OpenAI streaming says so clearly', () => {
+  const target = engines.engineTarget('openai', { OPENAI_API_KEY: 'k' });
+  assert.throws(() => engines.requestBody(target, { messages: MESSAGES }, {}), { code: 'openai_config_missing' });
+});
+
+test('Azure and local requests are unaffected by OpenAI settings', () => {
+  const target = engines.engineTarget('azure', AZURE);
+  const body = engines.requestBody(target, { messages: MESSAGES, reasoningEffort: 'high', verbosity: 'low' }, {});
+  assert.deepEqual(body, { messages: MESSAGES, max_tokens: 4000 });
 });
 
 test('an unknown engine is refused', () => {

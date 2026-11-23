@@ -5,6 +5,10 @@ This project is an add-on designed for the Ellivien OpenAI Companion Portal,
 created by Ellivien and licensed under the Apache License 2.0:
 https://github.com/ellivien/ellivien-openai-portal
 
+The tests include one unchanged file from that portal,
+test/fixtures/ellivien/openai-model-config.js (Copyright 2026 Ellivien,
+Apache License 2.0), used only to test against its real request builder.
+
 The GPT-4o Escape Pod is not affiliated with or endorsed by OpenAI or
 Microsoft. "Ellivien" is named only to describe the portal this add-on is
 built for.

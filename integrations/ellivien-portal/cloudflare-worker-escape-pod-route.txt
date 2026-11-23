@@ -1,0 +1,61 @@
+Cloudflare Worker route for the GPT-4o Escape Pod's saved settings
+==================================================================
+
+Merge the block below into the existing Ellivien Worker's authenticated
+`/api/*` handler, inside its `try { … }`, next to the thread routes (the same
+place a MemFrags route goes). It assumes the Worker already supplies `url`,
+`request`, `env.PORTAL_STORAGE` and `jsonResponse(body, status)`, and that the
+Worker's existing `CLOUDFLARE_SYNC_TOKEN` check runs first for every `/api/`
+path.
+
+This is not a complete Worker. It does not create a Worker, namespace,
+binding or credential.
+
+It stores two small JSON values in the existing PORTAL_STORAGE namespace:
+  escape-pod-engine    the engine chosen in Settings
+  escape-pod-finetune  the fine-tune switch's timer
+Only the Pod's Netlify functions call this route, server to server, with the
+same sync token the portal's sync proxy uses.
+
+--- merge from here ---
+
+      const escapePodMatch = url.pathname.match(/^\/api\/escape-pod\/(engine|finetune)$/);
+      if (escapePodMatch) {
+        const escapePodKey = `escape-pod-${escapePodMatch[1]}`;
+
+        if (request.method === 'GET') {
+          const stored = await env.PORTAL_STORAGE.get(escapePodKey);
+          return jsonResponse({ value: stored ? JSON.parse(stored) : null });
+        }
+
+        if (request.method === 'PUT') {
+          const text = await request.text();
+          if (text.length > 16384) {
+            return jsonResponse({ error: 'Escape Pod setting is too large' }, 413);
+          }
+          let payload;
+          try {
+            payload = JSON.parse(text || '{}');
+          } catch {
+            return jsonResponse({ error: 'Escape Pod setting must be JSON' }, 400);
+          }
+          if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !('value' in payload)) {
+            return jsonResponse({ error: 'Escape Pod setting needs a value' }, 400);
+          }
+          await env.PORTAL_STORAGE.put(escapePodKey, JSON.stringify(payload.value));
+          return jsonResponse({ success: true, value: payload.value });
+        }
+
+        return jsonResponse({ error: 'Method not allowed' }, 405);
+      }
+
+--- merge to here ---
+
+Acceptance checks after merging and deploying the Worker:
+
+1. Existing thread sync still works on two devices.
+2. Without the sync token, GET /api/escape-pod/engine answers 401.
+3. With it, GET /api/escape-pod/engine answers {"value":null} before anything
+   is saved (never "Not found").
+4. Choosing an engine in the portal's Settings, then reloading on another
+   device, shows the same engine.
