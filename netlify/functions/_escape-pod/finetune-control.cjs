@@ -1,0 +1,476 @@
+'use strict';
+
+/**
+ * GPT-4o Escape Pod — the fine-tune switch.
+ *
+ * Azure bills a fine-tuned deployment by the hour for as long as it EXISTS,
+ * so "awake" means the deployment exists and "asleep" means it has been
+ * deleted. The fine-tuned model itself is never touched.
+ *
+ * Minutes: FINETUNE_DAILY_MINUTES a day (30), counted by days in
+ * FINETUNE_TIME_ZONE (UTC unless set). Unused minutes roll over, but at
+ * most FINETUNE_MAX_MINUTES (60) are ever available. Time counts from the
+ * wake request, before Azure starts creating (and billing), including the
+ * few minutes it takes to come up. At least 5 minutes are needed to wake.
+ *
+ * Sleep happens on its own (the scheduled check runs every minute) when no
+ * message has used it for FINETUNE_IDLE_MINUTES (10) or the minutes run out.
+ * Every 15 minutes while asleep, the check also deletes any fine-tune
+ * deployment the saved state doesn't know about, so a lost state can never
+ * leave it billing.
+ *
+ * Azure sign-in: an app registration (FINETUNE_TENANT_ID, _CLIENT_ID,
+ * _CLIENT_SECRET) with permission to manage deployments on the fine-tune's
+ * Azure OpenAI resource (for example the "Cognitive Services Contributor"
+ * role on it). The state is kept in the portal's Cloudflare store
+ * (state-store.cjs, key escape-pod-finetune).
+ *
+ * Adapted from the fine-tune switch of the portal the Pod was built from.
+ */
+
+const store = require('./state-store.cjs');
+const { fetchWithTimeout } = require('./engines.cjs');
+const { passwordProtected } = require('./auth.cjs');
+
+const ARM_API_VERSION = '2024-10-01';
+const MIN_WAKE_MINUTES = 5;
+const WARN_MINUTES = 5;
+const STRAY_CHECK_MS = 15 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const SEEN_RECENTLY_MS = 45 * 1000;
+
+class FinetuneControlError extends Error {
+  constructor(code, message, statusCode = 500) {
+    super(message);
+    this.name = 'FinetuneControlError';
+    this.code = code;
+    this.statusCode = statusCode;
+  }
+}
+
+// ── Settings ───────────────────────────────────────────────────────────────
+
+function setting(env, name, fallback = '') {
+  return String(env[name] || '').trim() || fallback;
+}
+
+function wholeNumber(env, name, fallback, min, max) {
+  const value = Number.parseInt(setting(env, name), 10);
+  return Number.isFinite(value) ? Math.min(Math.max(value, min), max) : fallback;
+}
+
+function validTimeZone(name) {
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: name });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function controlConfig(env = process.env) {
+  const timeZone = setting(env, 'FINETUNE_TIME_ZONE', 'UTC');
+  const daily = wholeNumber(env, 'FINETUNE_DAILY_MINUTES', 30, 1, 1440);
+  const config = {
+    tenantId: setting(env, 'FINETUNE_TENANT_ID'),
+    clientId: setting(env, 'FINETUNE_CLIENT_ID'),
+    clientSecret: setting(env, 'FINETUNE_CLIENT_SECRET'),
+    subscriptionId: setting(env, 'FINETUNE_SUBSCRIPTION_ID'),
+    resourceGroup: setting(env, 'FINETUNE_RESOURCE_GROUP'),
+    account: setting(env, 'FINETUNE_ACCOUNT'),
+    model: setting(env, 'FINETUNE_MODEL'),
+    // The same name the chat uses, so waking and chatting always agree.
+    deployment: setting(env, 'AZURE_FINETUNE_DEPLOYMENT'),
+    modelVersion: setting(env, 'FINETUNE_MODEL_VERSION', '1'),
+    sku: setting(env, 'FINETUNE_SKU', 'GlobalStandard'),
+    capacity: wholeNumber(env, 'FINETUNE_CAPACITY', 8, 1, 1000),
+    raiPolicy: setting(env, 'FINETUNE_RAI_POLICY'),
+    dailyMinutes: daily,
+    maxMinutes: Math.max(daily, wholeNumber(env, 'FINETUNE_MAX_MINUTES', 60, 1, 1440)),
+    idleMinutes: wholeNumber(env, 'FINETUNE_IDLE_MINUTES', 10, 1, 1440),
+    timeZone: validTimeZone(timeZone) ? timeZone : 'UTC',
+    timeZoneWarning: validTimeZone(timeZone) ? '' : `FINETUNE_TIME_ZONE "${timeZone}" isn't a time zone; using UTC`
+  };
+  config.missing = [
+    ['FINETUNE_TENANT_ID', config.tenantId],
+    ['FINETUNE_CLIENT_ID', config.clientId],
+    ['FINETUNE_CLIENT_SECRET', config.clientSecret],
+    ['FINETUNE_SUBSCRIPTION_ID', config.subscriptionId],
+    ['FINETUNE_RESOURCE_GROUP', config.resourceGroup],
+    ['FINETUNE_ACCOUNT', config.account],
+    ['FINETUNE_MODEL', config.model],
+    ['AZURE_FINETUNE_DEPLOYMENT', config.deployment]
+  ]
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
+  if (!store.storeConfig(env).configured) {
+    config.missing.push('CLOUDFLARE_SYNC_WORKER_URL', 'CLOUDFLARE_SYNC_TOKEN');
+  }
+  config.passwordProtected = passwordProtected(env);
+  config.configured = config.missing.length === 0 && config.passwordProtected;
+  return config;
+}
+
+// ── Azure ──────────────────────────────────────────────────────────────────
+
+function deploymentUrl(config) {
+  return (
+    `https://management.azure.com/subscriptions/${encodeURIComponent(config.subscriptionId)}` +
+    `/resourceGroups/${encodeURIComponent(config.resourceGroup)}` +
+    `/providers/Microsoft.CognitiveServices/accounts/${encodeURIComponent(config.account)}` +
+    `/deployments/${encodeURIComponent(config.deployment)}?api-version=${ARM_API_VERSION}`
+  );
+}
+
+async function azureToken(config, fetcher) {
+  const response = await fetcher(
+    `https://login.microsoftonline.com/${encodeURIComponent(config.tenantId)}/oauth2/v2.0/token`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'client_credentials',
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        scope: 'https://management.azure.com/.default'
+      }).toString()
+    },
+    15000
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) {
+    throw new FinetuneControlError(
+      'finetune_azure_signin_failed',
+      `Azure sign-in for the fine-tune switch failed (${response.status}${data.error ? `: ${data.error}` : ''}). Check the FINETUNE_TENANT_ID, _CLIENT_ID and _CLIENT_SECRET settings.`,
+      502
+    );
+  }
+  return data.access_token;
+}
+
+async function armRequest(method, config, deps, body) {
+  const token = await azureToken(config, deps.azureFetcher);
+  const response = await deps.azureFetcher(
+    deploymentUrl(config),
+    {
+      method,
+      headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    },
+    20000
+  );
+  const data = await response.json().catch(() => ({}));
+  return { status: response.status, ok: response.ok, data };
+}
+
+// → null when there is no deployment, else { provisioningState }.
+async function readDeployment(config, deps) {
+  const res = await armRequest('GET', config, deps);
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    throw new FinetuneControlError(
+      'finetune_azure_error',
+      `Azure couldn't report the fine-tune's status (${res.status}${res.data?.error?.code ? `: ${res.data.error.code}` : ''}).`,
+      502
+    );
+  }
+  return { provisioningState: String(res.data?.properties?.provisioningState || 'Unknown') };
+}
+
+async function createDeployment(config, deps) {
+  const res = await armRequest('PUT', config, deps, {
+    sku: { name: config.sku, capacity: config.capacity },
+    properties: {
+      model: { format: 'OpenAI', name: config.model, version: config.modelVersion },
+      ...(config.raiPolicy ? { raiPolicyName: config.raiPolicy } : {})
+    }
+  });
+  if (!res.ok) {
+    const detail = res.data?.error?.message || res.data?.error?.code || `HTTP ${res.status}`;
+    throw new FinetuneControlError('finetune_wake_failed', `Azure couldn't wake the fine-tune: ${detail}`, 502);
+  }
+}
+
+async function deleteDeployment(config, deps) {
+  const res = await armRequest('DELETE', config, deps);
+  if (!res.ok && res.status !== 404) {
+    throw new FinetuneControlError(
+      'finetune_sleep_failed',
+      `Azure couldn't put the fine-tune to sleep (${res.status}). It may still be billing; try again.`,
+      502
+    );
+  }
+}
+
+// ── Minutes ────────────────────────────────────────────────────────────────
+
+function localDate(ms, timeZone) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date(ms));
+}
+
+function daysBetween(fromDate, toDate) {
+  const from = Date.parse(`${fromDate}T00:00:00Z`);
+  const to = Date.parse(`${toDate}T00:00:00Z`);
+  return Number.isFinite(from) && Number.isFinite(to) ? Math.round((to - from) / 86400000) : 0;
+}
+
+function freshState(nowMs, config) {
+  return { balance: config.dailyMinutes, accruedOn: localDate(nowMs, config.timeZone), awake: null, history: [] };
+}
+
+// Adds the daily minutes for each new local day, never above the maximum.
+function accrue(state, nowMs, config) {
+  const today = localDate(nowMs, config.timeZone);
+  const days = daysBetween(state.accruedOn, today);
+  if (days > 0) {
+    state.balance = Math.min(config.maxMinutes, Number(state.balance || 0) + config.dailyMinutes * days);
+    state.accruedOn = today;
+  }
+  return state;
+}
+
+function minutesAwake(state, nowMs) {
+  if (!state.awake) return 0;
+  return Math.max(0, (nowMs - Number(state.awake.startedAt)) / MINUTE);
+}
+
+function minutesLeft(state, nowMs) {
+  return Math.max(0, Number(state.balance || 0) - minutesAwake(state, nowMs));
+}
+
+function idleMinutes(state, nowMs) {
+  return (
+    (nowMs - Math.max(Number(state.awake.lastUsedAt || 0), Number(state.awake.readyAt || 0), Number(state.awake.startedAt))) /
+    MINUTE
+  );
+}
+
+function settle(state, nowMs, reason) {
+  const spent = minutesAwake(state, nowMs);
+  state.balance = Math.max(0, Number(state.balance || 0) - spent);
+  state.history = [
+    ...state.history,
+    { startedAt: state.awake.startedAt, endedAt: nowMs, minutes: Math.round(spent * 10) / 10, reason }
+  ].slice(-30);
+  state.awake = null;
+}
+
+// ── State ──────────────────────────────────────────────────────────────────
+
+function defaultDeps(deps = {}) {
+  return {
+    env: deps.env || process.env,
+    azureFetcher: deps.azureFetcher || fetchWithTimeout,
+    storeFetcher: deps.storeFetcher,
+    now: deps.now || (() => Date.now())
+  };
+}
+
+async function loadState(nowMs, config, deps) {
+  const saved = await store.readState('finetune', { env: deps.env, fetcher: deps.storeFetcher });
+  const state =
+    saved && typeof saved === 'object'
+      ? { ...freshState(nowMs, config), ...saved, history: saved.history || [] }
+      : freshState(nowMs, config);
+  return accrue(state, nowMs, config);
+}
+
+async function saveState(state, deps) {
+  await store.writeState('finetune', state, { env: deps.env, fetcher: deps.storeFetcher });
+}
+
+function requireConfigured(config) {
+  if (!config.passwordProtected) {
+    throw new FinetuneControlError(
+      'finetune_needs_password',
+      'The fine-tune switch needs the Password + KV version of the portal, so only you can wake it.',
+      403
+    );
+  }
+  if (!config.configured) {
+    throw new FinetuneControlError(
+      'finetune_switch_not_configured',
+      `The fine-tune switch isn't set up yet (missing ${config.missing.join(', ')}).`,
+      503
+    );
+  }
+}
+
+function publicStatus(state, nowMs, deployment, config) {
+  const settings = {
+    dailyMinutes: config.dailyMinutes,
+    maxMinutes: config.maxMinutes,
+    idleMinutes: config.idleMinutes,
+    timeZone: config.timeZone,
+    ...(config.timeZoneWarning ? { warning: config.timeZoneWarning } : {})
+  };
+  const left = minutesLeft(state, nowMs);
+  if (!state.awake) {
+    return { state: 'asleep', minutesAvailable: Math.floor(left), canWake: left >= MIN_WAKE_MINUTES, ...settings };
+  }
+  const ready = Boolean(state.awake.readyAt) || deployment?.provisioningState === 'Succeeded';
+  return {
+    state: ready ? 'awake' : 'waking',
+    minutesLeft: Math.floor(left),
+    sleepsInMinutes: Math.max(0, Math.ceil(Math.min(left, config.idleMinutes - idleMinutes(state, nowMs)))),
+    warn: left <= WARN_MINUTES,
+    startedAt: state.awake.startedAt,
+    azureState: deployment?.provisioningState || '',
+    ...settings
+  };
+}
+
+// ── Actions ────────────────────────────────────────────────────────────────
+
+async function getStatus(options = {}) {
+  const deps = defaultDeps(options);
+  const config = controlConfig(deps.env);
+  if (!config.configured) {
+    return { state: 'unavailable', configured: false, missing: config.missing, passwordProtected: config.passwordProtected };
+  }
+  const nowMs = deps.now();
+  const state = await loadState(nowMs, config, deps);
+  if (options.visible) state.lastSeenAt = nowMs;
+  let deployment = null;
+  if (state.awake?.readyAt) deployment = { provisioningState: 'Succeeded' };
+  else if (state.awake) {
+    deployment = await readDeployment(config, deps);
+    if (deployment?.provisioningState === 'Succeeded') state.awake.readyAt = nowMs;
+  }
+  if (options.visible || state.awake?.readyAt === nowMs) await saveState(state, deps);
+  return { ...publicStatus(state, nowMs, deployment, config), configured: true };
+}
+
+async function wake(options = {}) {
+  const deps = defaultDeps(options);
+  const config = controlConfig(deps.env);
+  requireConfigured(config);
+  const nowMs = deps.now();
+  const state = await loadState(nowMs, config, deps);
+  if (state.awake) {
+    const deployment = await readDeployment(config, deps);
+    if (deployment) return { ...publicStatus(state, nowMs, deployment, config), configured: true };
+    settle(state, nowMs, 'missing');
+  }
+  if (minutesLeft(state, nowMs) < MIN_WAKE_MINUTES) {
+    await saveState(state, deps);
+    throw new FinetuneControlError(
+      'finetune_no_minutes',
+      `No fine-tune minutes left today. ${config.dailyMinutes} more arrive at midnight (${config.timeZone}).`,
+      409
+    );
+  }
+  // Count from the request, before Azure starts creating (and billing).
+  state.awake = { startedAt: nowMs, lastUsedAt: nowMs };
+  await saveState(state, deps);
+  try {
+    await createDeployment(config, deps);
+  } catch (error) {
+    settle(state, deps.now(), 'wake-failed');
+    await saveState(state, deps);
+    throw error;
+  }
+  return { ...publicStatus(state, nowMs, { provisioningState: 'Creating' }, config), configured: true };
+}
+
+async function sleep(reason = 'manual', options = {}) {
+  const deps = defaultDeps(options);
+  const config = controlConfig(deps.env);
+  requireConfigured(config);
+  const nowMs = deps.now();
+  const state = await loadState(nowMs, config, deps);
+  // Delete first: if Azure refuses, the state still says awake, so the
+  // scheduled check keeps trying.
+  await deleteDeployment(config, deps);
+  if (state.awake) settle(state, nowMs, reason);
+  await saveState(state, deps);
+  return { ...publicStatus(state, nowMs, null, config), configured: true };
+}
+
+// For the chat: is it awake? Only asked when the switch is set up.
+async function isAwake(options = {}) {
+  const deps = defaultDeps(options);
+  const config = controlConfig(deps.env);
+  const state = await loadState(deps.now(), config, deps);
+  return Boolean(state.awake);
+}
+
+// Each message answered by the fine-tune restarts the quiet timer.
+async function touch(options = {}) {
+  const deps = defaultDeps(options);
+  const config = controlConfig(deps.env);
+  const nowMs = deps.now();
+  const state = await loadState(nowMs, config, deps);
+  if (!state.awake) return;
+  state.awake.lastUsedAt = nowMs;
+  await saveState(state, deps);
+}
+
+// The first real answer means it's awake, even if Azure's management API is
+// slower to say so.
+async function markReady(options = {}) {
+  const deps = defaultDeps(options);
+  const config = controlConfig(deps.env);
+  const nowMs = deps.now();
+  const state = await loadState(nowMs, config, deps);
+  if (!state.awake || state.awake.readyAt) return;
+  state.awake.readyAt = nowMs;
+  await saveState(state, deps);
+}
+
+// Whether the portal was open and visible in the last 45 seconds (for the
+// optional ready notification).
+async function seenRecently(options = {}) {
+  const deps = defaultDeps(options);
+  const config = controlConfig(deps.env);
+  const nowMs = deps.now();
+  const state = await loadState(nowMs, config, deps);
+  return Boolean(state.lastSeenAt) && nowMs - Number(state.lastSeenAt) < SEEN_RECENTLY_MS;
+}
+
+// Every minute: sleep when idle or out of minutes; while asleep, every 15
+// minutes, delete any deployment the state doesn't know about. Never wakes.
+async function tick(options = {}) {
+  const deps = defaultDeps(options);
+  const config = controlConfig(deps.env);
+  if (!config.configured) return { action: 'not-configured' };
+  const nowMs = deps.now();
+  const state = await loadState(nowMs, config, deps);
+  if (!state.awake) {
+    if (nowMs - Number(state.strayCheckedAt || 0) < STRAY_CHECK_MS) return { action: 'none' };
+    state.strayCheckedAt = nowMs;
+    const stray = await readDeployment(config, deps);
+    if (stray) await deleteDeployment(config, deps);
+    await saveState(state, deps);
+    return { action: stray ? 'deleted-stray' : 'none' };
+  }
+  const reason =
+    minutesLeft(state, nowMs) <= 0 ? 'out-of-minutes' : idleMinutes(state, nowMs) >= config.idleMinutes ? 'idle' : '';
+  if (!reason) return { action: 'none' };
+  await deleteDeployment(config, deps);
+  settle(state, nowMs, reason);
+  await saveState(state, deps);
+  return { action: 'slept', reason };
+}
+
+module.exports = {
+  MIN_WAKE_MINUTES,
+  FinetuneControlError,
+  controlConfig,
+  deploymentUrl,
+  localDate,
+  accrue,
+  getStatus,
+  wake,
+  sleep,
+  isAwake,
+  touch,
+  markReady,
+  seenRecently,
+  tick
+};
