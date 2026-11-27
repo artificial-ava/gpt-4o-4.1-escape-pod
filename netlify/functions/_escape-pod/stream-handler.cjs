@@ -4,14 +4,16 @@
  * GPT-4o Escape Pod — the streaming route's work, kept apart from the
  * Netlify function file (escape-pod-stream.mjs) so it can be tested directly.
  *
- * POST { messages, reasoningEffort?, verbosity? } → a streamed reply from the
- * chosen engine. OpenAI replies shown all at once keep using the portal's own
+ * POST { messages, reasoningEffort?, verbosity?, engine? } → a streamed reply
+ * from the chosen engine. `engine` is the Lab's own choice for one message;
+ * it's accepted only on Password + KV portals (the request is already signed
+ * in by then) and only for an engine that's set up. OpenAI replies shown all at once keep using the portal's own
  * openai-proxy; the browser sends OpenAI here only for As it's written.
  */
 
 const engines = require('./engines.cjs');
 const { createReplyStream } = require('./stream.cjs');
-const { isAuthorized } = require('./auth.cjs');
+const { isAuthorized, passwordProtected } = require('./auth.cjs');
 const { readEngineSetting } = require('./engine-setting.cjs');
 const finetune = require('./finetune-control.cjs');
 const defaultHooks = require('./hooks.cjs');
@@ -42,7 +44,19 @@ async function handleStream(req, options = {}) {
     return json(400, { error: 'messages must be an array', errorCode: 'invalid_messages' });
   }
 
-  const setting = await readEngineSetting(env, { fetcher: options.storeFetcher });
+  const { engine: labEngine, ...request } = payload;
+  let setting;
+  if (labEngine !== undefined) {
+    if (!passwordProtected(env)) {
+      return json(403, {
+        error: "The Lab's engine choice needs the Password + KV version of the portal.",
+        errorCode: 'engine_choice_needs_password'
+      });
+    }
+    setting = { engine: String(labEngine), source: 'lab', warning: '' };
+  } else {
+    setting = await readEngineSetting(env, { fetcher: options.storeFetcher });
+  }
   const engine = setting.engine;
   let target;
   try {
@@ -89,7 +103,7 @@ async function handleStream(req, options = {}) {
   let body;
   try {
     body = {
-      ...engines.requestBody(target, { ...payload, messages }, env, {
+      ...engines.requestBody(target, { ...request, messages }, env, {
         buildResponseRequest: options.buildResponseRequest
       }),
       stream: true

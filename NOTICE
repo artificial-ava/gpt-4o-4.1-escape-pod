@@ -8,9 +8,10 @@ https://github.com/ellivien/ellivien-openai-portal
 The tests include unchanged code from that portal (Copyright 2026 Ellivien,
 Apache License 2.0), used only by the tests: the file
 test/fixtures/ellivien/openai-model-config.js, to test against its real
-request builder, and its sendMessage() function from both versions of
-index.html (test/fixtures/ellivien/send-message-*.js.txt), to test the
-Pod's edits against her real code.
+request builder, and its sendMessage(), renderMessages(),
+renderThreadList() and createNewThread() functions from both versions of
+index.html (test/fixtures/ellivien/send-message-*.js.txt and
+thread-functions-*.js.txt), to test the Pod's edits against her real code.
 
 The GPT-4o Escape Pod is not affiliated with or endorsed by OpenAI or
 Microsoft. "Ellivien" is named only to describe the portal this add-on is

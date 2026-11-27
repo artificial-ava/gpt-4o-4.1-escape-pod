@@ -10,5 +10,8 @@ It is used here only by the tests and is not part of what the Pod installs.
 
 `send-message-basic.js.txt` and `send-message-password-kv.js.txt` are the
 `sendMessage()` function copied unchanged from the same commit's `index.html`
-and `Password + KV Sync - Activate Later/index.html`, so the tests apply the
-Pod's index.html edits to her real code.
+and `Password + KV Sync - Activate Later/index.html`, and
+`thread-functions-basic.js.txt` and `thread-functions-password-kv.js.txt` are
+her `renderMessages()`, `renderThreadList()` and `createNewThread()` from the
+same two files, so the tests apply the Pod's index.html edits to her real
+code.

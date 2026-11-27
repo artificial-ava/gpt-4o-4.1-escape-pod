@@ -6,7 +6,8 @@
  * What the browser receives (Server-Sent Events):
  *   event: meta      { engine, route, deployment, model }  who is answering
  *   data:            { text }                               words, as written
- *   event: done      { model, finishReason }                the reply is complete
+ *   event: done      { model, finishReason, timings? }      the reply is complete
+ *                    (timings: llama.cpp's own speed numbers, when it sends them)
  *   event: cut-off   true                                   stopped partway (time limit)
  *   event: pod-error { error, errorCode, status, engine }   failed before any words
  *   : still reading                                         a comment; browsers skip it
@@ -143,12 +144,27 @@ const TIMEOUT_PAYLOAD = Object.freeze({
   status: 504
 });
 
+// The numbers a speed test shows from llama.cpp's `timings`: tokens reused
+// from its cache, tokens read fresh and how long that took, tokens written
+// and how long that took. Anything else in `timings` is left out.
+const SPEED_FIELDS = ['cache_n', 'prompt_n', 'prompt_ms', 'predicted_n', 'predicted_ms'];
+function speedNumbers(timings) {
+  const numbers = {};
+  for (const field of SPEED_FIELDS) {
+    const value = Number(timings[field]);
+    if (timings[field] !== undefined && timings[field] !== null && Number.isFinite(value)) numbers[field] = value;
+  }
+  return Object.keys(numbers).length ? numbers : null;
+}
+
 // One Chat Completions chunk (Azure, the fine-tune, local models).
 function readChatChunk(chunk, state) {
   if (chunk.error) return { problem: chunk };
   if (chunk.model) state.model = String(chunk.model);
   const choice = Array.isArray(chunk.choices) ? chunk.choices[0] : null;
   if (choice?.finish_reason) state.finishReason = String(choice.finish_reason);
+  // llama.cpp sends its own speed numbers with the last chunk.
+  if (chunk.timings && typeof chunk.timings === 'object') state.timings = speedNumbers(chunk.timings);
   const text = choice?.delta?.content;
   return { text: typeof text === 'string' ? text : '' };
 }
@@ -310,7 +326,9 @@ function createReplyStream(options) {
       await finish(unreachablePayload(answered));
       return;
     }
-    await send(sse('done', { model: state.model, finishReason: state.finishReason }));
+    await send(
+      sse('done', { model: state.model, finishReason: state.finishReason, ...(state.timings ? { timings: state.timings } : {}) })
+    );
     await finish();
   }
 

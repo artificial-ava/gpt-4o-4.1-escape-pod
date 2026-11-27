@@ -15,6 +15,14 @@ const { handleStream } = require('../netlify/functions/_escape-pod/stream-handle
 const SCRIPT = readFileSync(new URL('../src/browser/escape-pod.js', import.meta.url), 'utf8');
 const BASIC = readFileSync(new URL('./fixtures/ellivien/send-message-basic.js.txt', import.meta.url), 'utf8');
 const PASSWORD_KV = readFileSync(new URL('./fixtures/ellivien/send-message-password-kv.js.txt', import.meta.url), 'utf8');
+const THREADS_BASIC = readFileSync(new URL('./fixtures/ellivien/thread-functions-basic.js.txt', import.meta.url), 'utf8');
+const THREADS_PASSWORD_KV = readFileSync(new URL('./fixtures/ellivien/thread-functions-password-kv.js.txt', import.meta.url), 'utf8');
+const VERSIONS = [
+  { name: 'basic', send: BASIC, threadFns: THREADS_BASIC },
+  { name: 'Password + KV', send: PASSWORD_KV, threadFns: THREADS_PASSWORD_KV }
+];
+// Her page, cut down to the functions the edits change.
+const pageOf = (version) => `<html><body><script>\n${version.send}\n${version.threadFns}\n</script>\n</body>\n</html>\n`;
 
 // ── A page, faked just enough ──────────────────────────────────────────────
 
@@ -89,42 +97,57 @@ const engineStatus = (engine, extra = {}) => ({
 
 // ── The index.html edits ───────────────────────────────────────────────────
 
-test('the edits match Ellivien’s real sendMessage() in both versions', () => {
-  for (const original of [BASIC, PASSWORD_KV]) {
-    const html = `<html><body><script>\n${original}\n</script>\n</body>\n</html>`;
-    const result = applyEdits(html);
-    assert.deepEqual(result.problems, []);
+test('all nine edits match Ellivien’s real code in both versions', () => {
+  for (const version of VERSIONS) {
+    const original = version.send;
+    const result = applyEdits(pageOf(version));
+    assert.deepEqual(result.problems, [], version.name);
     assert.equal(result.changed, true);
+    assert.equal(result.applied.length, 9);
     assert.match(result.html, /window\.EscapePod\.getReply\(/);
     assert.match(result.html, /window\.EscapePod\.errorText\(error\)/);
     assert.match(result.html, /<script src="escape-pod\.js"><\/script>\n<\/body>/);
     assert.doesNotMatch(result.html, /openai-proxy/, 'the page no longer calls the proxy itself');
     // Thread saving is untouched.
-    for (const line of original.split('\n').filter((l) => /thread\.messages\.push\(\{ role: 'assistant'|saveThreads\(\);|markThreadDirty\(thread\.id\);/.test(l))) {
+    for (const line of original.split('\n').filter((l) => /saveThreads\(\);|markThreadDirty\(thread\.id\);/.test(l))) {
       assert.ok(result.html.includes(line), `kept: ${line.trim()}`);
     }
+    // The reply line keeps everything after its start (the timestamp, in
+    // the Password + KV version).
+    const pushLine = original.split('\n').find((l) => l.includes("thread.messages.push({ role: 'assistant'"));
+    assert.ok(result.html.includes(pushLine.replace('{ role:', '{ ...(window.EscapePod ? window.EscapePod.replyExtras() : {}), role:')));
+    assert.match(result.html, /window\.EscapePod\.systemPrompt\(getCompanionSystemPrompt\(\)\)/);
+    assert.match(result.html, /window\.EscapePod\.liveMessages\(thread\.messages, contextWindowSize\)/);
+    assert.match(result.html, /\.\.\.\(window\.EscapePod \? window\.EscapePod\.replyExtras\(\) : \{\}\), role: 'assistant'/);
+    assert.match(result.html, /window\.EscapePod\.afterRender\(\)/);
+    assert.match(result.html, /window\.EscapePod\.showsThread\(thread\)/);
+    assert.match(result.html, /window\.EscapePod\.tagNewThread\(thread\)/);
     assert.equal(applyEdits(result.html).changed, false, 'a second run changes nothing');
   }
 });
 
 test('a page that has changed is left alone, with the edit named', () => {
   const changed = BASIC.replace("'Content-Type': 'application/json' }", "'Content-Type': 'application/json', 'X-Other': '1' }");
-  const result = applyEdits(`${changed}\n</body>\n`);
+  const result = applyEdits(pageOf({ send: changed, threadFns: THREADS_BASIC }));
   assert.equal(result.changed, false);
   assert.match(result.problems.join(' '), /Edit 1/);
 });
 
 test('the edits file and the script read the same blocks', () => {
   const edits = readEdits();
-  assert.equal(edits.length, 3);
+  assert.equal(edits.length, 9);
   assert.equal(edits[0].finds.length, 2);
   assert.ok(BASIC.includes(edits[0].finds[0]));
   assert.ok(PASSWORD_KV.includes(edits[0].finds[1]));
+  assert.ok(edits.slice(1).every((edit) => edit.finds.length === 1));
 });
 
 // Runs the edited sendMessage() itself, with the page's other functions faked.
-async function runEditedSendMessage(original, getReply) {
-  const source = applyEdits(`${original}\n</body>\n`).html.replace(/<script src[^\n]*\n<\/body>/, '');
+async function runEditedSendMessage(original, getReply, extras = {}) {
+  const version = VERSIONS.find((v) => v.send === original);
+  const edited = applyEdits(pageOf(version)).html;
+  // Just the edited sendMessage(); the page's other functions are faked.
+  const source = edited.slice(edited.indexOf('async function sendMessage()'), edited.indexOf('\n}\n', edited.indexOf('async function sendMessage()')) + 2);
   const thread = { messages: [] };
   const shown = [];
   const page = {
@@ -148,7 +171,15 @@ async function runEditedSendMessage(original, getReply) {
     console: { error() {} },
     Date
   };
-  page.window = { EscapePod: { getReply, errorText: () => 'A plain message.' } };
+  page.window = {
+    EscapePod: {
+      getReply,
+      errorText: () => 'A plain message.',
+      systemPrompt: (main) => main,
+      liveMessages: (messages, size) => (size === 0 ? messages : messages.slice(-size)),
+      replyExtras: () => extras
+    }
+  };
   const context = vm.createContext(page);
   vm.runInContext(`${source}\nthis.sendMessage = sendMessage;`, context);
   await context.sendMessage();
@@ -158,10 +189,16 @@ async function runEditedSendMessage(original, getReply) {
 test('the edited sendMessage() saves the Pod’s reply to the thread, in both versions', async () => {
   for (const original of [BASIC, PASSWORD_KV]) {
     let asked = null;
-    const { thread, shown } = await runEditedSendMessage(original, async (options) => {
-      asked = options;
-      return 'Hello from the Pod';
-    });
+    const { thread, shown } = await runEditedSendMessage(
+      original,
+      async (options) => {
+        asked = options;
+        return 'Hello from the Pod';
+      },
+      { speedTest: { firstWordMs: 800, totalMs: 2400, engine: 'azure' } }
+    );
+    assert.equal(asked.thread, thread, 'the Pod is told which chat the reply is for');
+    assert.deepEqual({ ...thread.messages.at(-1).speedTest }, { firstWordMs: 800, totalMs: 2400, engine: 'azure' }, 'speed numbers saved with the reply');
     assert.deepEqual(asked.messages.at(-1), thread.messages[0]);
     assert.equal(asked.messages[0].role, 'system');
     assert.equal(asked.reasoningEffort, 'medium');

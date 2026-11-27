@@ -8,11 +8,14 @@
 // this computer and nothing is billed.
 //
 //   node test/browser/demo-server.mjs <path to an Ellivien portal> [port] [--password-kv | --basic]
+//   (DEMO_UNSET=AZURE_FINETUNE_API_KEY,LOCAL_MODEL_URL leaves settings out)
 //
 // Password for the Password + KV version: demo
 // Test words in a message: "busy" (the engine says it's busy), "cut" (the
 // reply breaks off partway).
 // GET /demo/finetune-low leaves the awake fine-tune with 4 minutes.
+// GET /demo/local-offline and /demo/local-online turn the fake local model
+// off and on.
 
 import { createServer } from 'node:http';
 import { cpSync, mkdtempSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
@@ -91,10 +94,17 @@ if (PASSWORD_KV) {
   });
 }
 
+// DEMO_UNSET=NAME,NAME leaves those settings out, to see what a portal
+// that's missing them shows.
+for (const name of String(process.env.DEMO_UNSET || '').split(',').map((n) => n.trim()).filter(Boolean)) {
+  delete process.env[name];
+}
+
 // ── The fake outside world ─────────────────────────────────────────────────
 
 const realFetch = globalThis.fetch;
 const kv = new Map();
+let localOnline = true;
 let deployment = null; // { createdAt } while the fine-tune deployment exists
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -133,8 +143,18 @@ const REPLIES = {
   openaiProxy: "Hi! This reply came from OpenAI through Ellivien's own proxy, shown all at once, exactly as her portal always has.",
   openaiStream: 'Hi! This reply came from OpenAI through the Escape Pod, and you watched it arrive word by word.',
   azure: 'Hello from Azure. Same gpt-4o, a different door, and it stays open until April 2027.',
-  finetune: "Hello from the fine-tune. It's awake, the minutes are counting, and it will fall asleep on its own after ten quiet minutes."
+  finetune: "Hello from the fine-tune. It's awake, the minutes are counting, and it will fall asleep on its own after ten quiet minutes.",
+  local: 'Hello from the local model. This reply was written on your own computer, and the line below it shows how fast it read the chat and wrote back.'
 };
+
+// What llama.cpp sends with its last chunk.
+const LOCAL_TIMINGS = { cache_n: 3415, prompt_n: 847, prompt_ms: 3712.4, prompt_per_second: 228.2, predicted_n: 167, predicted_ms: 6203.9, predicted_per_second: 26.9 };
+
+function localAnswer(text) {
+  const parts = words(text).map((w) => `data: ${JSON.stringify({ model: 'gemma-4-26b-a4b-it', choices: [{ delta: { content: w } }] })}\n\n`);
+  parts.push(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }], timings: LOCAL_TIMINGS })}\n\n`, 'data: [DONE]\n\n');
+  return new Response(slowStream(parts), { headers: { 'Content-Type': 'text/event-stream' } });
+}
 
 async function fakeOutside(url, init = {}) {
   const u = new URL(url);
@@ -165,7 +185,11 @@ async function fakeOutside(url, init = {}) {
     }
     return chatAnswer(REPLIES.finetune, /\bcut\b/i.test(lastUser(body.messages)));
   }
-  if (u.hostname === 'local-model.demo') throw new TypeError('fetch failed');
+  if (u.hostname === 'local-model.demo') {
+    if (!localOnline) throw new TypeError('fetch failed');
+    if (u.pathname === '/v1/models') return json(200, { data: [{ id: 'gemma-4-26b-a4b-it' }] });
+    return localAnswer(REPLIES.local);
+  }
   if (u.hostname === 'login.microsoftonline.com') return json(200, { access_token: 'demo-azure-token' });
   if (u.hostname === 'management.azure.com') {
     const method = init.method || 'GET';
@@ -225,6 +249,10 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
 createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   try {
+    if (url.pathname === '/demo/local-offline' || url.pathname === '/demo/local-online') {
+      localOnline = url.pathname.endsWith('online');
+      return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ localOnline }));
+    }
     if (url.pathname === '/demo/finetune-low') {
       const raw = kv.get('escape-pod-finetune');
       const state = raw ? JSON.parse(raw) : null;

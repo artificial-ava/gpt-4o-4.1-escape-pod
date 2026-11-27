@@ -184,7 +184,10 @@ function publicStatus(env = process.env) {
   const local = localConfig(env);
   return {
     engine: configuredEngine(env),
-    openai: { configured: Boolean(setting(env, 'OPENAI_API_KEY')) },
+    openai: {
+      configured: Boolean(setting(env, 'OPENAI_API_KEY')),
+      missing: setting(env, 'OPENAI_API_KEY') ? [] : ['OPENAI_API_KEY']
+    },
     azure: {
       configured: azure.configured,
       deployment: azure.deployment,

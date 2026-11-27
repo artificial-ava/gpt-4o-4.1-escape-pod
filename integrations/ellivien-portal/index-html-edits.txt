@@ -1,5 +1,5 @@
-GPT-4o Escape Pod: the three edits to the portal's index.html
-=============================================================
+GPT-4o Escape Pod: the edits to the portal's index.html
+======================================================
 
 Works with both versions of the Ellivien OpenAI Companion Portal: the basic
 index.html and "Password + KV Sync - Activate Later/index.html". Make the
@@ -9,11 +9,14 @@ once; if it doesn't, stop: the page has changed since the Pod was written.
 First copy src/browser/escape-pod.js from the Pod into the portal, next to
 index.html, so the portal serves it at /escape-pod.js.
 
-Nothing else in the page changes: thread saving, timestamps, sync and the
-typing dots all stay as they are.
+There are nine small edits. 1 to 3 get replies from the Pod and load it;
+4 to 9 are for the Lab and speed tests. Each new line checks that the Pod
+loaded (window.EscapePod), so the page still works without it. Nothing else
+in the page changes: thread saving, timestamps, sync and the typing dots all
+stay as they are.
 
 
-EDIT 1 of 3: get each reply from the Escape Pod
+EDIT 1 of 9: get each reply from the Escape Pod
 ------------------------------------------------
 
 Inside sendMessage(), the part that fetches the reply and shows it. The two
@@ -75,6 +78,7 @@ versions differ in one line (the headers), so FIND the block for your version.
       messages: apiMessages,
       reasoningEffort: getReasoningEffort(),
       verbosity: getTextVerbosity(),
+      thread,
       typing,
       container: messagesDiv,
       render: renderMessageMarkup
@@ -82,7 +86,7 @@ versions differ in one line (the headers), so FIND the block for your version.
 --- end replace ---
 
 
-EDIT 2 of 3: say what went wrong
+EDIT 2 of 9: say what went wrong
 --------------------------------
 
 In the same function's catch block.
@@ -96,7 +100,7 @@ In the same function's catch block.
 --- end replace ---
 
 
-EDIT 3 of 3: load the Escape Pod
+EDIT 3 of 9: load the Escape Pod
 --------------------------------
 
 At the very end of the page.
@@ -111,10 +115,126 @@ At the very end of the page.
 --- end replace ---
 
 
+EDIT 4 of 9: the Lab's own prompt
+---------------------------------
+
+At the start of sendMessage(). In a Lab chat the Lab prompt is used (or the
+main prompt, until a Lab prompt is written).
+
+--- find ---
+  const systemPrompt = getCompanionSystemPrompt();
+--- end find ---
+
+--- replace with ---
+  const systemPrompt = window.EscapePod ? window.EscapePod.systemPrompt(getCompanionSystemPrompt()) : getCompanionSystemPrompt();
+--- end replace ---
+
+
+EDIT 5 of 9: which messages are sent
+------------------------------------
+
+Further down in sendMessage(). With the local model, the Pod's chunked
+trimming picks the recent messages; with any other engine, it's exactly the
+page's own Context window, as before.
+
+--- find ---
+  const liveMessages = contextWindowSize === 0 ? thread.messages : thread.messages.slice(-contextWindowSize);
+--- end find ---
+
+--- replace with ---
+  const liveMessages = window.EscapePod ? window.EscapePod.liveMessages(thread.messages, contextWindowSize) : (contextWindowSize === 0 ? thread.messages : thread.messages.slice(-contextWindowSize));
+--- end replace ---
+
+
+EDIT 6 of 9: save the speed numbers with the reply
+--------------------------------------------------
+
+In sendMessage(), where the reply is added to the chat. Only the start of
+the line changes; the rest of it (in the Password + KV version, the
+timestamp) stays as it is.
+
+--- find ---
+    thread.messages.push({ role: 'assistant', content: assistantMessage
+--- end find ---
+
+--- replace with ---
+    thread.messages.push({ ...(window.EscapePod ? window.EscapePod.replyExtras() : {}), role: 'assistant', content: assistantMessage
+--- end replace ---
+
+
+EDIT 7 of 9: show the speed lines when a chat is drawn
+------------------------------------------------------
+
+The end of renderMessages().
+
+--- find ---
+      displayMessage(msg.role, msg.content, index);
+    }
+  });
+}
+--- end find ---
+
+--- replace with ---
+      displayMessage(msg.role, msg.content, index);
+    }
+  });
+  if (window.EscapePod) window.EscapePod.afterRender();
+}
+--- end replace ---
+
+
+EDIT 8 of 9: keep Lab chats in their own list
+---------------------------------------------
+
+In renderThreadList(): the list shows the main chats or the Lab's.
+
+--- find ---
+  const matchingThreads = sortedThreads.filter(thread => {
+--- end find ---
+
+--- replace with ---
+  const matchingThreads = sortedThreads.filter(thread => !window.EscapePod || window.EscapePod.showsThread(thread)).filter(thread => {
+--- end replace ---
+
+
+EDIT 9 of 9: a new chat started in the Lab belongs to the Lab
+-------------------------------------------------------------
+
+The start of createNewThread().
+
+--- find ---
+function createNewThread(event) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  const thread = makeThread();
+  threads[thread.id] = thread;
+--- end find ---
+
+--- replace with ---
+function createNewThread(event) {
+  if (event) {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  const thread = makeThread();
+  if (window.EscapePod) window.EscapePod.tagNewThread(thread);
+  threads[thread.id] = thread;
+--- end replace ---
+
+
 Checks after editing
 --------------------
-- The sidebar's "Display & context" section starts with an "Engine" block.
+- The sidebar's "Display & context" section starts with an "Engine" block,
+  and a "Go to the Lab" button sits above the thread search.
 - With OpenAI and "All at once", a message is answered exactly as before.
 - With "As it's written", words appear as they arrive.
 - A failed reply shows a sentence saying what happened, not "Sorry,
   something went wrong".
+- In the Lab, a new chat appears only in the Lab's list, and the main list
+  is unchanged when you go back.
+- With speed test mode on, a small line under each reply shows its times,
+  and it is still there after reloading the page.
