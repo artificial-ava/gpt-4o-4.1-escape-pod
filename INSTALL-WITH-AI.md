@@ -1,0 +1,95 @@
+# Install the GPT-4o Escape Pod with your coding AI
+
+This guide is for the coding AI doing the work. The portal owner should not
+have to merge code or set up infrastructure by hand.
+
+## Supported target
+
+An existing
+[Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal),
+either the basic version or the Password + KV Sync version, deployed on
+Netlify. The Pod was tested against its commit `7f8eeb1`.
+
+Reuse the portal's existing:
+
+- Netlify site and functions folder;
+- password sign-in and session secret (Password + KV Sync version);
+- Cloudflare Worker, `PORTAL_STORAGE` KV binding, `CLOUDFLARE_SYNC_WORKER_URL`
+  and `CLOUDFLARE_SYNC_TOKEN` (Password + KV Sync version); and
+- `openai-model-config.js`, which the Pod uses to build OpenAI requests
+  exactly as the portal does.
+
+Do not create another Worker, KV namespace, database, password, account or
+Escape Pod–specific secret.
+
+## Before changing anything
+
+1. Read this repository: `README.md`,
+   `integrations/ellivien-portal/README.md`, the edit files next to it,
+   `.env.example`, and the tests.
+2. Inspect the real portal. Confirm which version it is, how it signs in,
+   where it stores chats, and which model and engine it uses today.
+3. Explain to the owner which files you'll add or change and what each
+   engine will need from them (keys, an Azure resource, a computer for the
+   local model).
+4. Make a recoverable backup, branch or copy.
+5. Preserve the owner's model, prompt, sign-in, hosting, chats, interface and
+   anything unrelated.
+6. Don't deploy, publish, deploy the Worker, create Azure resources, start a
+   fine-tuning job or spend money without the owner's explicit approval.
+
+Never copy real keys, passwords, Worker URLs, account or resource IDs, email
+addresses, prompts, companion names or conversations into this repository, a
+test, an issue or a ZIP. Use made-up values.
+
+## Install
+
+Follow `integrations/ellivien-portal/README.md`:
+
+1. Copy the server files into the portal's `netlify/functions/`.
+2. Copy `src/browser/escape-pod.js` next to `index.html`.
+3. Apply the nine `index.html` edits with `scripts/apply-index-edits.mjs`. If
+   any "find" text doesn't match, stop and tell the owner: the page has
+   changed since the Pod was written. Don't force it.
+4. Password + KV Sync version: merge the Worker route into the existing
+   Worker's authenticated `/api/*` section. Don't replace the Worker.
+5. List the Netlify settings the owner's chosen engines need (from
+   `.env.example`), and let the owner add the real values themselves.
+
+Optional:
+
+- **MemFrags** (only if the portal already has it working): follow
+  `integrations/memfrags/README.md`.
+- **PulseTap:** nothing to install; see `integrations/pulsetap/README.md`.
+- **The fine-tune's Wake / Sleep switch:** walk the owner through
+  `docs/finetune-switch.md` in their own Azure account. Don't create Azure
+  resources, role assignments or secrets for them.
+- **A local model:** walk the owner through `docs/local-model.md` on their
+  own computer.
+- **Three-Tier Context** isn't connected to the Pod's engines yet. Don't try
+  to connect it; tell the owner it keeps working with OpenAI and "All at
+  once".
+
+## Verification
+
+Run `npm test` in this repository and the portal's own tests. Then, on a
+local copy or an owner-approved preview, complete the checks at the end of
+`integrations/ellivien-portal/README.md` (and the extras' checks, if
+installed). Show the owner the results and the exact files changed.
+
+Don't call the install complete because the tests pass. Ordinary OpenAI
+chat, each engine the owner set up, sign-in, and thread sync on two devices
+must all be checked together.
+
+## Fine-tune costs
+
+Azure bills a fine-tuned deployment by the hour while it exists. The Pod's
+Wake / Sleep switch creates it on Wake and deletes it after it's been quiet
+or the day's minutes run out, but only once its settings are in place. Before
+the owner wakes it the first time, make sure they know the hourly price for
+their region and the daily minutes they've set (`FINETUNE_DAILY_MINUTES`,
+30 by default).
+
+## Attribution
+
+Keep `LICENSE` and `NOTICE` with any copied files.

@@ -90,10 +90,10 @@ function normalizeAzureEndpoint(value) {
     .replace(/\/openai(\/v1)?$/i, '');
 }
 
-function azureConfig(env = process.env, prefix = 'AZURE_OPENAI') {
+function azureConfig(env = process.env, prefix = 'AZURE_OPENAI', defaults = {}) {
   const endpoint = normalizeAzureEndpoint(setting(env, `${prefix}_ENDPOINT`));
   const apiKey = setting(env, `${prefix}_API_KEY`);
-  const deployment = setting(env, `${prefix}_DEPLOYMENT`);
+  const deployment = setting(env, `${prefix}_DEPLOYMENT`) || defaults.deployment || '';
   const apiVersion =
     setting(env, `${prefix}_API_VERSION`) ||
     setting(env, 'AZURE_OPENAI_API_VERSION') ||
@@ -112,10 +112,29 @@ function azureBackupConfig(env = process.env) {
 }
 
 // The fine-tuned deployment. AZURE_FINETUNE_DEPLOYMENT is also the name the
-// fine-tune switch creates and deletes, so both always agree.
+// fine-tune switch creates and deletes, so both always agree; unset, both
+// use DEFAULT_FINETUNE_DEPLOYMENT.
 // It uses AZURE_FINETUNE_API_VERSION if set, else the main Azure version.
+const DEFAULT_FINETUNE_DEPLOYMENT = 'escape-pod-finetune';
+
 function finetuneConfig(env = process.env) {
-  return azureConfig(env, 'AZURE_FINETUNE');
+  return azureConfig(env, 'AZURE_FINETUNE', { deployment: DEFAULT_FINETUNE_DEPLOYMENT });
+}
+
+// The Azure resource's name, read from its endpoint
+// (https://<name>.openai.azure.com, .cognitiveservices.azure.com or
+// .services.ai.azure.com). '' when the address isn't one of those. Usually the
+// same as the resource's name, but Azure lets it differ; FINETUNE_ACCOUNT
+// wins when set.
+const AZURE_ENDPOINT_HOSTS = /^([a-z0-9][a-z0-9-]*)\.(?:openai\.azure\.com|cognitiveservices\.azure\.com|services\.ai\.azure\.com)$/i;
+
+function accountFromEndpoint(endpoint) {
+  try {
+    const match = AZURE_ENDPOINT_HOSTS.exec(new URL(String(endpoint || '').trim()).hostname);
+    return match ? match[1] : '';
+  } catch {
+    return '';
+  }
 }
 
 function localEnabled(env) {
@@ -555,6 +574,8 @@ module.exports = {
   azureConfig,
   azureBackupConfig,
   finetuneConfig,
+  DEFAULT_FINETUNE_DEPLOYMENT,
+  accountFromEndpoint,
   localConfig,
   maxOutputTokens,
   publicStatus,

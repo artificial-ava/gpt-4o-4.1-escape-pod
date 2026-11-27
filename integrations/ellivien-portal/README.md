@@ -1,0 +1,102 @@
+# Installing the Escape Pod in an Ellivien portal
+
+The detailed guide for the person or coding AI doing the install. Read
+[`../../INSTALL-WITH-AI.md`](../../INSTALL-WITH-AI.md) first: it has the rules
+(backup, no deploying or spending without the owner's approval).
+
+Works with both versions of the
+[Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal),
+tested at commit `7f8eeb1`: the basic `index.html`, and
+`Password + KV Sync - Activate Later/`. Use whichever one the portal is built
+from.
+
+## 1. Copy the server files
+
+Copy these from the Pod into the portal's `netlify/functions/` folder, next
+to its own `openai-proxy.js` and `openai-model-config.js`:
+
+- the whole `netlify/functions/_escape-pod/` folder (the shared code; Netlify
+  doesn't turn an underscore folder into a public function);
+- `escape-pod-stream.mjs`, `escape-pod-engine.mjs`,
+  `escape-pod-finetune.mjs`, `escape-pod-finetune-scheduled.mjs`,
+  `escape-pod-local-check.mjs`, `escape-pod-local-warmup.mjs`; and
+- `escape-pod-finetune-watch-background.js`.
+
+Don't change or replace any of the portal's own functions. The Pod reads the
+portal's `openai-model-config.js` to build OpenAI requests exactly the way the
+portal does, so it must be one folder up from `_escape-pod/`.
+
+`escape-pod-finetune-scheduled.mjs` runs every minute on the published site
+(Netlify runs scheduled functions only there). It never wakes anything; it
+puts the fine-tune to sleep when it's been quiet, and does nothing at all
+unless the fine-tune switch is set up.
+
+## 2. Copy the browser file
+
+Copy `src/browser/escape-pod.js` into the portal next to `index.html`, so the
+site serves it at `/escape-pod.js`.
+
+## 3. Make the nine edits to `index.html`
+
+[`index-html-edits.txt`](index-html-edits.txt) lists them, each as an exact
+"find" and "replace with". Every new line checks that the Pod loaded, so the
+page still works without it. To apply them all at once:
+
+```bash
+node scripts/apply-index-edits.mjs path/to/portal/index.html   # run from the Pod's folder
+```
+
+It changes the file only if every edit's "find" text matches exactly once
+(or the edit is already there), and says which one didn't otherwise. If one
+doesn't match, the page has changed since the Pod was written: stop and
+compare by hand rather than forcing it.
+
+## 4. Merge the Worker route (Password + KV Sync version)
+
+[`cloudflare-worker-escape-pod-route.txt`](cloudflare-worker-escape-pod-route.txt)
+is a short block for the portal's existing Cloudflare Worker, merged into its
+authenticated `/api/*` section next to the thread routes. It stores two small
+values (the chosen engine and the fine-tune's timer) in the existing
+`PORTAL_STORAGE` namespace, behind the Worker's existing sync-token check. It
+is not a whole Worker, and needs no new Worker, namespace or secret.
+
+Deploying the changed Worker is a live change: get the owner's approval
+first.
+
+The basic version has no Worker: skip this step. Its engine is set with
+`ESCAPE_POD_ENGINE` in Netlify instead of in Settings.
+
+## 5. Add the settings
+
+Add the settings for the engines the owner wants in Netlify (Project
+configuration → Environment variables). Every one is explained in
+[`../../.env.example`](../../.env.example). Never put real values in the
+repository.
+
+## 6. Optional extras
+
+- **MemFrags:** see [`../memfrags/README.md`](../memfrags/README.md).
+- **PulseTap:** nothing to do; see [`../pulsetap/README.md`](../pulsetap/README.md).
+- **A local model:** see [`../../docs/local-model.md`](../../docs/local-model.md).
+
+## Checks
+
+Run the Pod's tests (`npm test` in the Pod) and the portal's own tests. Then,
+on a local copy or an owner-approved preview:
+
+1. The sidebar's settings start with an **Engine** block, and a **Go to the
+   Lab** button sits above the thread search.
+2. With OpenAI and **All at once**, a message is answered exactly as before.
+3. With **As it's written**, words appear as they arrive.
+4. An engine without its settings is greyed out and names what's missing.
+5. A failed reply shows a sentence saying what happened.
+6. In the Lab, a new chat appears only in the Lab's list, and the main list
+   is unchanged when you go back.
+7. With speed test mode on (in the Lab), a small line under each reply shows
+   its times, and it's still there after reloading the page.
+8. Password + KV Sync version: choosing an engine, then reloading on another
+   device, shows the same engine; and a signed-out request to
+   `/.netlify/functions/escape-pod-engine` answers 401.
+9. Existing thread sync still works on two devices.
+
+The Worker route has its own checks at the end of its file.

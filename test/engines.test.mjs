@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+const control = require('../netlify/functions/_escape-pod/finetune-control.cjs');
 const engines = require('../netlify/functions/_escape-pod/engines.cjs');
 
 // Made-up settings. Hosts use the reserved .example domain.
@@ -135,7 +136,7 @@ test('each engine names exactly the settings that are missing', () => {
     () => engines.engineTarget('finetune', {}),
     (error) =>
       error.code === 'finetune_not_configured' &&
-      /AZURE_FINETUNE_ENDPOINT, AZURE_FINETUNE_API_KEY, AZURE_FINETUNE_DEPLOYMENT/.test(error.message)
+      /missing AZURE_FINETUNE_ENDPOINT, AZURE_FINETUNE_API_KEY\)/.test(error.message)
   );
   assert.throws(
     () => engines.engineTarget('local', { LOCAL_MODEL_URL: 'https://x.example' }),
@@ -145,13 +146,30 @@ test('each engine names exactly the settings that are missing', () => {
   );
 });
 
-test('the fine-tune has no built-in deployment name', () => {
-  const config = engines.finetuneConfig({
-    AZURE_FINETUNE_ENDPOINT: 'https://x.example',
-    AZURE_FINETUNE_API_KEY: 'k'
-  });
-  assert.equal(config.deployment, '');
-  assert.equal(config.configured, false);
+test('the fine-tune’s deployment name: escape-pod-finetune unless set, and the same one the switch uses', () => {
+  const env = { AZURE_FINETUNE_ENDPOINT: 'https://x.example', AZURE_FINETUNE_API_KEY: 'k' };
+  const config = engines.finetuneConfig(env);
+  assert.equal(config.deployment, 'escape-pod-finetune');
+  assert.equal(config.configured, true);
+  assert.equal(control.controlConfig(env).deployment, 'escape-pod-finetune');
+  const own = { ...env, AZURE_FINETUNE_DEPLOYMENT: 'my-ft' };
+  assert.equal(engines.finetuneConfig(own).deployment, 'my-ft');
+  assert.equal(control.controlConfig(own).deployment, 'my-ft');
+  assert.equal(engines.azureConfig({ AZURE_OPENAI_ENDPOINT: 'https://x.example', AZURE_OPENAI_API_KEY: 'k' }).deployment, '', 'Azure itself still needs its deployment named');
+});
+
+test('the resource name is read from each Azure address style; anything else gives none', () => {
+  const cases = [
+    ['https://my-finetune.openai.azure.com', 'my-finetune'],
+    ['https://my-finetune.openai.azure.com/openai/v1/', 'my-finetune'],
+    ['https://My-FT.cognitiveservices.azure.com/', 'my-ft'],
+    ['https://ft-project.services.ai.azure.com', 'ft-project'],
+    ['https://finetune-region.example', ''],
+    ['https://a.b.openai.azure.com', ''],
+    ['not a url', ''],
+    ['', '']
+  ];
+  for (const [endpoint, account] of cases) assert.equal(engines.accountFromEndpoint(endpoint), account, endpoint);
 });
 
 test('a switched-off local model says so', () => {

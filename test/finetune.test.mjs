@@ -82,7 +82,7 @@ function setup({ env = ENV, start = '2026-11-22T15:00:00Z', azure = {} } = {}) {
 
 // ── Settings ───────────────────────────────────────────────────────────────
 
-test('nothing is built in: every Azure name is a setting, and missing ones are named', () => {
+test('nothing personal is built in: every Azure name is a setting, and missing ones are named', () => {
   const config = control.controlConfig({ AUTH_SESSION_SECRET: SECRET, ...STORE_ENV });
   assert.equal(config.configured, false);
   assert.deepEqual(config.missing, [
@@ -92,10 +92,21 @@ test('nothing is built in: every Azure name is a setting, and missing ones are n
     'FINETUNE_SUBSCRIPTION_ID',
     'FINETUNE_RESOURCE_GROUP',
     'FINETUNE_ACCOUNT',
-    'FINETUNE_MODEL',
-    'AZURE_FINETUNE_DEPLOYMENT'
+    'FINETUNE_MODEL'
   ]);
   assert.equal(config.raiPolicy, '');
+  assert.equal(config.deployment, 'escape-pod-finetune', 'only the deployment name has a default');
+});
+
+test('the resource name comes from the endpoint unless FINETUNE_ACCOUNT is set; an address it can’t read still asks for it', () => {
+  const base = { ...ENV, FINETUNE_ACCOUNT: '' };
+  const read = control.controlConfig({ ...base, AZURE_FINETUNE_ENDPOINT: 'https://my-finetune.openai.azure.com' });
+  assert.equal(read.account, 'my-finetune');
+  assert.equal(read.missing.includes('FINETUNE_ACCOUNT'), false);
+  const own = control.controlConfig({ ...base, AZURE_FINETUNE_ENDPOINT: 'https://my-finetune.openai.azure.com', FINETUNE_ACCOUNT: 'other-name' });
+  assert.equal(own.account, 'other-name');
+  const unreadable = control.controlConfig({ ...base, AZURE_FINETUNE_ENDPOINT: 'https://finetune-region.example' });
+  assert.equal(unreadable.missing.includes('FINETUNE_ACCOUNT'), true);
 });
 
 test('defaults: 30 a day, up to 60, sleep after 10 quiet minutes, UTC days', () => {
@@ -240,6 +251,27 @@ test('sleep deletes the deployment and charges only the minutes used', async () 
     minutes: 12,
     reason: 'manual'
   });
+});
+
+test('a resource name read from the endpoint that Azure can’t find: the wake error says to set FINETUNE_ACCOUNT', async () => {
+  const env = { ...ENV, FINETUNE_ACCOUNT: '', AZURE_FINETUNE_ENDPOINT: 'https://my-finetune.openai.azure.com' };
+  const { deps } = setup({ env });
+  const real = deps.azureFetcher;
+  const armUrls = [];
+  deps.azureFetcher = async (url, init = {}) => {
+    if (url.startsWith('https://management.azure.com/') && init.method === 'PUT') {
+      armUrls.push(url);
+      return new Response(JSON.stringify({ error: { code: 'ResourceNotFound', message: 'The Resource was not found' } }), { status: 404, headers: { 'Content-Type': 'application/json' } });
+    }
+    return real(url, init);
+  };
+  await assert.rejects(control.wake(deps), (error) =>
+    error.code === 'finetune_wake_failed' &&
+    /was not found\. The Pod read the resource name "my-finetune" from AZURE_FINETUNE_ENDPOINT; .*set FINETUNE_ACCOUNT/.test(error.message)
+  );
+  assert.match(armUrls[0], /\/accounts\/my-finetune\/deployments\/companion-ft\?/);
+  const { deps: own } = setup({ env: { ...env, FINETUNE_ACCOUNT: 'set-by-hand' }, azure: { failCreate: true } });
+  await assert.rejects(control.wake(own), (error) => !/FINETUNE_ACCOUNT/.test(error.message), 'no hint when it was set by hand');
 });
 
 test('a failed wake doesn’t eat your minutes', async () => {

@@ -1,0 +1,33 @@
+# Changelog
+
+## 1.0.0 (not yet released)
+
+The first release.
+
+### Added
+
+- **Four engines** for an Ellivien portal: OpenAI, Azure OpenAI (with an
+  optional second region for the same model), an Azure fine-tune and a local
+  model, chosen in Settings on the Password + KV Sync version or with
+  `ESCAPE_POD_ENGINE`. An engine that isn't set up names its missing settings,
+  and no message goes to another engine.
+- **Streaming replies** ("As it's written") for every engine, with a
+  "still reading" ping every 5 seconds and a clean cut-off just before
+  Netlify's 60-second limit. "All at once" with OpenAI keeps using the
+  portal's own route.
+- **The fine-tune's Wake / Sleep switch:** creates the Azure deployment on
+  Wake and deletes it after it's been quiet or the day's minutes run out,
+  with a daily allowance that rolls over, a check every minute, and a cleanup
+  of its deployment if one is left behind while it should be asleep.
+- **The local model, built for speed:** notes that change go next to the
+  newest message, chunked trimming, warm-ups after each reply and when a chat
+  opens, a wake-up ping while typing, and fixes for strict chat templates
+  and half-emoji text.
+- **The Lab:** its own chats, prompt (with "Reset to main prompt"), engine,
+  Replies choice and chunked-trimming choice; Lab chats named after the local
+  model; speed test mode with llama.cpp's own numbers, ↻ for messages that
+  dropped older ones, and a Markdown export; and "Check the local model".
+- **Optional extras:** an "awake" notification through Ellivien PulseTap, and
+  a connector for Ellivien MemFrags (with a MemFrags switch in the Lab).
+- Guides: `INSTALL-WITH-AI.md`, the portal integration guide, the local-model
+  guide and `.env.example`.

@@ -29,7 +29,7 @@
  */
 
 const store = require('./state-store.cjs');
-const { fetchWithTimeout } = require('./engines.cjs');
+const { fetchWithTimeout, DEFAULT_FINETUNE_DEPLOYMENT, accountFromEndpoint } = require('./engines.cjs');
 const { passwordProtected } = require('./auth.cjs');
 
 const ARM_API_VERSION = '2024-10-01';
@@ -81,10 +81,12 @@ function controlConfig(env = process.env) {
     clientSecret: setting(env, 'FINETUNE_CLIENT_SECRET'),
     subscriptionId: setting(env, 'FINETUNE_SUBSCRIPTION_ID'),
     resourceGroup: setting(env, 'FINETUNE_RESOURCE_GROUP'),
-    account: setting(env, 'FINETUNE_ACCOUNT'),
+    // Unset: read from the fine-tune's endpoint (engines.accountFromEndpoint).
+    account: setting(env, 'FINETUNE_ACCOUNT') || accountFromEndpoint(setting(env, 'AZURE_FINETUNE_ENDPOINT')),
+    accountFromEndpoint: !setting(env, 'FINETUNE_ACCOUNT'),
     model: setting(env, 'FINETUNE_MODEL'),
     // The same name the chat uses, so waking and chatting always agree.
-    deployment: setting(env, 'AZURE_FINETUNE_DEPLOYMENT'),
+    deployment: setting(env, 'AZURE_FINETUNE_DEPLOYMENT', DEFAULT_FINETUNE_DEPLOYMENT),
     modelVersion: setting(env, 'FINETUNE_MODEL_VERSION', '1'),
     sku: setting(env, 'FINETUNE_SKU', 'GlobalStandard'),
     capacity: wholeNumber(env, 'FINETUNE_CAPACITY', 8, 1, 1000),
@@ -191,7 +193,12 @@ async function createDeployment(config, deps) {
   });
   if (!res.ok) {
     const detail = res.data?.error?.message || res.data?.error?.code || `HTTP ${res.status}`;
-    throw new FinetuneControlError('finetune_wake_failed', `Azure couldn't wake the fine-tune: ${detail}`, 502);
+    const notFound = res.status === 404 || /not ?found/i.test(String(res.data?.error?.code || ''));
+    const hint =
+      notFound && config.accountFromEndpoint
+        ? ` The Pod read the resource name "${config.account}" from AZURE_FINETUNE_ENDPOINT; if your fine-tune's Azure resource is named differently, set FINETUNE_ACCOUNT to its name.`
+        : '';
+    throw new FinetuneControlError('finetune_wake_failed', `Azure couldn't wake the fine-tune: ${String(detail).replace(/\.?$/, '.')}${hint}`, 502);
   }
 }
 

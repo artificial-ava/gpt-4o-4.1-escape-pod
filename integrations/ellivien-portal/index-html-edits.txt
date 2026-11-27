@@ -10,7 +10,8 @@ First copy src/browser/escape-pod.js from the Pod into the portal, next to
 index.html, so the portal serves it at /escape-pod.js.
 
 There are nine small edits. 1 to 3 get replies from the Pod and load it;
-4 to 9 are for the Lab and speed tests. Each new line checks that the Pod
+4 to 9 are for the Lab, speed tests and the local model (chunked trimming
+and warm-ups). Each new line checks that the Pod
 loaded (window.EscapePod), so the page still works without it. Nothing else
 in the page changes: thread saving, timestamps, sync and the typing dots all
 stay as they are.
@@ -151,7 +152,8 @@ EDIT 6 of 9: save the speed numbers with the reply
 
 In sendMessage(), where the reply is added to the chat. Only the start of
 the line changes; the rest of it (in the Password + KV version, the
-timestamp) stays as it is.
+timestamp) stays as it is. With the local model, this is also when the Pod
+starts the next warm-up.
 
 --- find ---
     thread.messages.push({ role: 'assistant', content: assistantMessage
@@ -165,7 +167,8 @@ timestamp) stays as it is.
 EDIT 7 of 9: show the speed lines when a chat is drawn
 ------------------------------------------------------
 
-The end of renderMessages().
+The end of renderMessages(). With the local model, this is also when the Pod
+warms up a chat you open.
 
 --- find ---
       displayMessage(msg.role, msg.content, index);

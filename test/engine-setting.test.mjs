@@ -238,7 +238,7 @@ test('signed in: the engine route shows the choice and what is set up, never a k
   assert.equal(body.engine, 'openai');
   assert.equal(body.canSwitch, true);
   assert.equal(body.engines.azure.configured, true);
-  assert.deepEqual(body.engines.finetune.missing, ['AZURE_FINETUNE_ENDPOINT', 'AZURE_FINETUNE_API_KEY', 'AZURE_FINETUNE_DEPLOYMENT']);
+  assert.deepEqual(body.engines.finetune.missing, ['AZURE_FINETUNE_ENDPOINT', 'AZURE_FINETUNE_API_KEY']);
   const text = JSON.stringify(body);
   for (const secret of ['test-azure-key', 'test-openai-key', SYNC_TOKEN, SECRET]) assert.doesNotMatch(text, new RegExp(secret));
 });
