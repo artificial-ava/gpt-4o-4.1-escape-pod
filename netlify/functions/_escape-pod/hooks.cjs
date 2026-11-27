@@ -12,6 +12,10 @@
  * make the same calls here, with the same settings, so every engine gets the
  * same context. With nothing installed, leave this as it is.
  *
+ * Have Ellivien MemFrags? See integrations/memfrags/README.md: the Pod has an
+ * optional connector for it (memfrags.cjs) that also lays fragments out the
+ * fast way for a local model. Without MemFrags, ignore it.
+ *
  * `messages` is what the portal sent: [{ role, content }, …], with the
  * companion prompt first. Return the messages to send. Insert extra context
  * as { role: 'system', content } right after the first message, as MemFrags

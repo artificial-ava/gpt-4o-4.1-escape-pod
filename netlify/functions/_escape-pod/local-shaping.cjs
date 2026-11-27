@@ -19,6 +19,9 @@
  *    (a memory fragment, a recall summary), move into the newest user turn,
  *    just before its words. The prompt and the history then match the
  *    previous request and can be reused. Nothing is dropped or shortened.
+ *    Notes that stay the same message after message (STABLE_NOTES, such as
+ *    the MemFrags connector's one-line explanation) stay at the top with the
+ *    prompt instead, so they're read once.
  *
  * 3. Half an emoji (a "lone surrogate", left when text is cut between an
  *    emoji's two halves) makes llama.cpp reject the whole request as invalid
@@ -28,6 +31,14 @@
 const CONTINUES = '(The conversation continues.)';
 const NOTES_OPEN = '[Notes for this reply, from the portal (not part of the message):';
 const NOTES_CLOSE = ']';
+
+// Extra system notes that don't change from message to message, recognised
+// by how they start. They stay at the top with the companion prompt.
+const STABLE_NOTES = [/^Memory fragment notes:/];
+
+function isStableNote(text) {
+  return STABLE_NOTES.some((pattern) => pattern.test(text));
+}
 
 // The sentence the Ellivien portal adds to the end of the companion prompt
 // (getLocalTimeContext in its index.html). Both apostrophe styles accepted.
@@ -80,6 +91,7 @@ function notesBlock(notes) {
 function shapeForLocal(messages) {
   if (!Array.isArray(messages)) return messages;
   let basePrompt = '';
+  const stable = [];
   const notes = [];
   const turns = [];
 
@@ -91,6 +103,8 @@ function shapeForLocal(messages) {
         const { prompt, time } = splitTimeSentence(text);
         basePrompt = prompt.trim();
         if (time) notes.unshift(time);
+      } else if (isStableNote(text)) {
+        stable.push(text);
       } else {
         notes.push(text);
       }
@@ -106,7 +120,7 @@ function shapeForLocal(messages) {
 
   if (turns[0]?.role === 'assistant') turns.unshift({ role: 'user', content: CONTINUES });
 
-  const systemParts = basePrompt ? [basePrompt] : [];
+  const systemParts = [...(basePrompt ? [basePrompt] : []), ...stable];
   if (notes.length) {
     let newestUser = -1;
     for (let i = turns.length - 1; i >= 0; i -= 1) {
@@ -142,6 +156,7 @@ function wellFormedText(_key, value) {
 module.exports = {
   CONTINUES,
   NOTES_OPEN,
+  STABLE_NOTES,
   shapeForLocal,
   splitTimeSentence,
   wellFormedText
