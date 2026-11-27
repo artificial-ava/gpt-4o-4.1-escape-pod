@@ -1,0 +1,120 @@
+GPT-4o Escape Pod: the three edits to the portal's index.html
+=============================================================
+
+Works with both versions of the Ellivien OpenAI Companion Portal: the basic
+index.html and "Password + KV Sync - Activate Later/index.html". Make the
+edits in whichever one your portal uses. Each FIND block must match exactly
+once; if it doesn't, stop: the page has changed since the Pod was written.
+
+First copy src/browser/escape-pod.js from the Pod into the portal, next to
+index.html, so the portal serves it at /escape-pod.js.
+
+Nothing else in the page changes: thread saving, timestamps, sync and the
+typing dots all stay as they are.
+
+
+EDIT 1 of 3: get each reply from the Escape Pod
+------------------------------------------------
+
+Inside sendMessage(), the part that fetches the reply and shows it. The two
+versions differ in one line (the headers), so FIND the block for your version.
+
+--- find (basic version) ---
+    const response = await fetch('/.netlify/functions/openai-proxy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: apiMessages,
+        reasoningEffort: getReasoningEffort(),
+        verbosity: getTextVerbosity()
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const assistantMessage = data.message || data.choices?.[0]?.message?.content;
+    if (!assistantMessage) throw new Error('API returned no assistant message');
+
+    typing.remove();
+
+    displayMessage('assistant', assistantMessage);
+--- end find ---
+
+--- find (Password + KV version) ---
+    const response = await fetch('/.netlify/functions/openai-proxy', {
+      method: 'POST',
+      headers: buildPortalAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        messages: apiMessages,
+        reasoningEffort: getReasoningEffort(),
+        verbosity: getTextVerbosity()
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const assistantMessage = data.message || data.choices?.[0]?.message?.content;
+    if (!assistantMessage) throw new Error('API returned no assistant message');
+
+    typing.remove();
+
+    displayMessage('assistant', assistantMessage);
+--- end find ---
+
+--- replace with (both versions) ---
+    // GPT-4o Escape Pod (escape-pod.js): the reply comes from the chosen
+    // engine and is shown all at once or as it's written. getReply() shows
+    // it and adds the sign-in header itself.
+    const assistantMessage = await window.EscapePod.getReply({
+      messages: apiMessages,
+      reasoningEffort: getReasoningEffort(),
+      verbosity: getTextVerbosity(),
+      typing,
+      container: messagesDiv,
+      render: renderMessageMarkup
+    });
+--- end replace ---
+
+
+EDIT 2 of 3: say what went wrong
+--------------------------------
+
+In the same function's catch block.
+
+--- find ---
+    displayMessage('assistant', 'Sorry, something went wrong. Check the console for details.');
+--- end find ---
+
+--- replace with ---
+    displayMessage('assistant', window.EscapePod ? window.EscapePod.errorText(error) : 'Sorry, something went wrong. Check the console for details.');
+--- end replace ---
+
+
+EDIT 3 of 3: load the Escape Pod
+--------------------------------
+
+At the very end of the page.
+
+--- find ---
+</body>
+--- end find ---
+
+--- replace with ---
+<script src="escape-pod.js"></script>
+</body>
+--- end replace ---
+
+
+Checks after editing
+--------------------
+- The sidebar's "Display & context" section starts with an "Engine" block.
+- With OpenAI and "All at once", a message is answered exactly as before.
+- With "As it's written", words appear as they arrive.
+- A failed reply shows a sentence saying what happened, not "Sorry,
+  something went wrong".

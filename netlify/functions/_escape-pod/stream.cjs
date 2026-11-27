@@ -58,7 +58,7 @@ function sse(event, data) {
 }
 
 // Reads an OpenAI-style event stream, yielding each JSON chunk until [DONE].
-async function* readEvents(body) {
+async function* readEvents(body, onDone) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -83,11 +83,15 @@ async function* readEvents(body) {
       buffer = lines.pop();
       for (const raw of lines) {
         const chunk = parse(raw);
-        if (chunk === null) return;
+        if (chunk === null) {
+          if (onDone) onDone();
+          return;
+        }
         if (chunk !== undefined) yield chunk;
       }
     }
     const last = parse(buffer + decoder.decode());
+    if (last === null && onDone) onDone();
     if (last) yield last;
   } finally {
     reader.cancel().catch(() => {});
@@ -284,8 +288,8 @@ function createReplyStream(options) {
     }
     await send(sse('meta', engines.publicMetadata(answered)));
     const reader = answered.protocol === 'responses' ? readResponsesChunk : readChatChunk;
-    const state = { model: '', finishReason: '', ended: false };
-    for await (const chunk of readEvents(response.body)) {
+    const state = { model: '', finishReason: '', ended: false, sawDone: false };
+    for await (const chunk of readEvents(response.body, () => (state.sawDone = true))) {
       if (hangingUp) return;
       const step = reader(chunk, state);
       if (step.problem) {
@@ -299,8 +303,10 @@ function createReplyStream(options) {
       if (state.ended) break;
     }
     if (hangingUp) return;
-    if (answered.protocol === 'responses' && !state.ended) {
-      // The stream stopped without OpenAI saying the reply was finished.
+    if (answered.protocol === 'responses' ? !state.ended : !state.finishReason && !state.sawDone) {
+      // The stream stopped without the engine saying the reply was finished
+      // (OpenAI's response.completed; a finish_reason or [DONE] for the
+      // others), so the connection broke partway.
       await finish(unreachablePayload(answered));
       return;
     }

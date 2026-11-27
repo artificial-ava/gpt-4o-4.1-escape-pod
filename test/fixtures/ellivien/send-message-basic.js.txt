@@ -1,0 +1,70 @@
+async function sendMessage() {
+  const text = input.value.trim();
+  if (!text) return;
+  const systemPrompt = getCompanionSystemPrompt();
+  if (!systemPrompt) {
+    showCompanionPromptEditor();
+    return;
+  }
+
+  input.disabled = true;
+  sendBtn.disabled = true;
+  const thread = getCurrentThread();
+
+  displayMessage('user', text);
+  thread.messages.push({ role: 'user', content: text });
+  thread.updated = Date.now();
+  updateThreadTitle(thread);
+  saveThreads();
+  renderThreadList();
+
+  input.value = '';
+  input.style.height = 'auto';
+
+  const typing = showTyping();
+
+  try {
+  const contextWindowSize = getContextWindowSize();
+  const liveMessages = contextWindowSize === 0 ? thread.messages : thread.messages.slice(-contextWindowSize);
+  const apiMessages = [
+    { role: 'system', content: `${systemPrompt}\n\n${getLocalTimeContext()}` },
+    ...liveMessages
+  ];
+
+    const response = await fetch('/.netlify/functions/openai-proxy', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: apiMessages,
+        reasoningEffort: getReasoningEffort(),
+        verbosity: getTextVerbosity()
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error(`API error: ${response.status}`);
+    }
+
+    const data = await response.json();
+    const assistantMessage = data.message || data.choices?.[0]?.message?.content;
+    if (!assistantMessage) throw new Error('API returned no assistant message');
+
+    typing.remove();
+
+    displayMessage('assistant', assistantMessage);
+    thread.messages.push({ role: 'assistant', content: assistantMessage });
+    thread.updated = Date.now();
+
+    saveThreads();
+    renderThreadList();
+
+  } catch (error) {
+    typing.remove();
+    console.error('Error:', error);
+    displayMessage('assistant', 'Sorry, something went wrong. Check the console for details.');
+  } finally {
+    input.disabled = false;
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}

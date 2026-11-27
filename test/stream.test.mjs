@@ -551,3 +551,30 @@ test('the Netlify function file hands every request to the handler', async () =>
   const response = await module.default(request(null, { method: 'GET' }));
   assert.equal(response.status, 405);
 });
+
+test('an Azure, fine-tune or local stream that breaks off partway is marked cut off, not finished', async () => {
+  const env = {
+    ESCAPE_POD_ENGINE: 'azure',
+    AZURE_OPENAI_ENDPOINT: 'https://main-region.example',
+    AZURE_OPENAI_API_KEY: 'test-azure-key',
+    AZURE_OPENAI_DEPLOYMENT: 'companion-4o'
+  };
+  const broken = `data: ${JSON.stringify({ choices: [{ delta: { content: 'Half a ' } }] })}\n\n`;
+  const send = (body) =>
+    handleStream(
+      new Request('https://portal.example/.netlify/functions/escape-pod-stream', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', host: 'portal.example' },
+        body: JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }] })
+      }),
+      { env, fetcher: async () => new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }), wait: async () => {}, pingMs: 20, deadlineMs: 2000 }
+    ).then((response) => response.text());
+  const cut = await send(broken);
+  assert.match(cut, /Half a /);
+  assert.match(cut, /event: cut-off/);
+  assert.doesNotMatch(cut, /event: done/);
+  // [DONE] alone (no finish_reason) still counts as finished.
+  const done = await send(`${broken}data: [DONE]\n\n`);
+  assert.match(done, /event: done/);
+  assert.doesNotMatch(done, /cut-off/);
+});
