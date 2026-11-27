@@ -8,7 +8,8 @@
 // this computer and nothing is billed.
 //
 //   node test/browser/demo-server.mjs <path to an Ellivien portal> [port] [--password-kv | --basic]
-//   (DEMO_UNSET=AZURE_FINETUNE_API_KEY,LOCAL_MODEL_URL leaves settings out)
+//   (DEMO_UNSET=AZURE_FINETUNE_API_KEY,LOCAL_MODEL_URL leaves settings out;
+//   DEMO_MEMFRAGS=1 connects MemFrags with a made-up fragment, "Robin")
 //
 // Password for the Password + KV version: demo
 // Test words in a message: "busy" (the engine says it's busy), "cut" (the
@@ -46,6 +47,24 @@ if (page.problems.length) throw new Error(page.problems.join('\n'));
 writeFileSync(join(portal, 'index.html'), page.html);
 cpSync(join(POD, 'src/browser/escape-pod.js'), join(portal, 'escape-pod.js'));
 cpSync(join(POD, 'netlify/functions'), join(portal, 'netlify/functions'), { recursive: true });
+// DEMO_MEMFRAGS=1: MemFrags connected as integrations/memfrags/README.md
+// shows, with MemFrags' real matcher and a made-up library ("Robin").
+if (process.env.DEMO_MEMFRAGS) {
+  cpSync(join(POD, 'test/fixtures/memfrags/memory-fragment-utils.cjs'), join(portal, 'netlify/functions/memory-fragment-utils.cjs'));
+  writeFileSync(
+    join(portal, 'netlify/functions/_escape-pod/hooks.cjs'),
+    `'use strict';
+const { withMemFrags } = require('./memfrags.cjs');
+const memfrags = require('../memory-fragment-utils.cjs');
+const LIBRARY = [{ category: 'People', triggers: ['Robin'], definition: 'Robin is the user’s oldest friend.' }];
+async function prepareMessages(messages, { engine, memfragsOff } = {}) {
+  if (memfragsOff) return messages;
+  return withMemFrags(messages, { engine, fragments: LIBRARY, memfrags });
+}
+module.exports = { prepareMessages, memfrags: true };
+`
+  );
+}
 
 // Her Worker with the Pod's route merged in, where the route file says.
 let workerModule = null;

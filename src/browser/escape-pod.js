@@ -59,7 +59,7 @@
   ]);
   const STYLE_KEY = 'escapePodReplyStyle';
   const ENGINE_CACHE_KEY = 'escapePodEngine';
-  const LAB_KEY = 'escapePodLab'; // { engine, speedTest, replyStyle, minUser, windowChunk }
+  const LAB_KEY = 'escapePodLab'; // { engine, speedTest, memfrags, replyStyle, minUser, windowChunk }
   const LOCAL_WINDOW_KEY = 'escapePodLocalWindow'; // main chats: { minUser, windowChunk }
   const LAB_PROMPT_KEY = 'escapePodLabPrompt';
   const LAB_PROMPT_REVISION_KEY = 'escapePodLabPromptRevision';
@@ -69,7 +69,7 @@
   const WINDOW_SIZES = Object.freeze([5, 10, 15, 20]);
   const WINDOW_CHUNKS = Object.freeze([5, 7, 10]);
   const WINDOW_DEFAULTS = Object.freeze({ minUser: 5, windowChunk: 7 });
-  const LAB_DEFAULTS = Object.freeze({ engine: 'local', speedTest: true, replyStyle: 'as-written', ...WINDOW_DEFAULTS });
+  const LAB_DEFAULTS = Object.freeze({ engine: 'local', speedTest: true, memfrags: true, replyStyle: 'as-written', ...WINDOW_DEFAULTS });
   const SPEED_LOCK_REASON = 'Speed test mode is on, so replies stream.';
 
   const SECOND = 1000;
@@ -271,6 +271,7 @@
     const settings = Object.assign({}, LAB_DEFAULTS, saved);
     if (!ENGINES.some((e) => e.id === settings.engine)) settings.engine = LAB_DEFAULTS.engine;
     settings.speedTest = settings.speedTest !== false;
+    settings.memfrags = settings.memfrags !== false;
     if (!STYLES.some((style) => style.id === settings.replyStyle)) settings.replyStyle = LAB_DEFAULTS.replyStyle;
     Object.assign(settings, windowChoice(settings));
     delete settings.chatWindow;
@@ -406,6 +407,22 @@
     if (inLab()) saveLabSettings({ speedTest: Boolean(on) });
   }
 
+  // Whether the server has Ellivien MemFrags connected (hooks.cjs says so).
+  // Only then does the Lab show its MemFrags switch.
+  function memfragsConnected() {
+    return Boolean(state.engineStatus && state.engineStatus.memfrags === true);
+  }
+
+  // MemFrags in Lab replies: on unless the Lab's switch is off. Main chats
+  // always use it.
+  function memfragsOn() {
+    return labSettings().memfrags;
+  }
+
+  function setMemfrags(on) {
+    if (inLab()) saveLabSettings({ memfrags: Boolean(on) });
+  }
+
   // Which engine answers in the current chat: the Lab's own choice in the
   // Lab (Password + KV portals), otherwise the portal's.
   function chatEngine() {
@@ -524,11 +541,14 @@
     }
     const engine = state.engineProblem || !state.engineStatus ? '' : state.engineStatus.engine;
     const labEngine = lab && state.engineStatus && state.engineStatus.canSwitch ? labSettings().engine : '';
+    // The Lab's MemFrags switch, as it was when this message was sent.
+    const memfrags = lab && memfragsConnected() ? memfragsOn() : null;
     const body = JSON.stringify({
       messages: opts.messages,
       reasoningEffort: opts.reasoningEffort,
       verbosity: opts.verbosity,
-      ...(labEngine ? { engine: labEngine } : {})
+      ...(labEngine ? { engine: labEngine } : {}),
+      ...(memfrags === false ? { memfrags: false } : {})
     });
     const removeTyping = () => {
       if (opts.typing && typeof opts.typing.remove === 'function') opts.typing.remove();
@@ -643,7 +663,7 @@
     }
     const extras = {};
     if (speedTest) extras.speedTest = speedTest;
-    if (lab) extras.labSetup = labSetupStamp(answeredBy, model);
+    if (lab) extras.labSetup = labSetupStamp(answeredBy, model, memfrags);
     if (Object.keys(extras).length) keep(extras);
     if (speedTest) addSpeedLine(doc, container, speedTest);
 
@@ -796,12 +816,15 @@
   }
 
   // What a Lab reply was made with.
-  function labSetupStamp(engine, model) {
+  // `memfrags` is the MemFrags switch when the message was sent (null when
+  // MemFrags isn't connected, and then not recorded).
+  function labSetupStamp(engine, model, memfrags = null) {
     const window = state.lastWindow || {};
     return {
       engine: engine || '',
       model: model || '',
       promptRevision: labPrompt() ? labPromptRevision() : 0,
+      ...(typeof memfrags === 'boolean' ? { memfrags } : {}),
       ...(window.local ? { minUser: window.minUser, windowChunk: window.windowChunk } : { contextWindow: window.size === undefined ? null : window.size }),
       podVersion: VERSION
     };
@@ -867,7 +890,8 @@
             : setup.contextWindow
               ? `context window: ${setup.contextWindow} messages`
               : 'context window: —';
-        const text = `engine ${setup.engine || '—'}${setup.model ? ` (${setup.model})` : ''}, ${setup.promptRevision ? `Lab prompt revision ${setup.promptRevision}` : 'main prompt'}, ${window}`;
+        const memfrags = typeof setup.memfrags === 'boolean' ? `, MemFrags ${setup.memfrags ? 'on' : 'off'}` : '';
+        const text = `engine ${setup.engine || '—'}${setup.model ? ` (${setup.model})` : ''}, ${setup.promptRevision ? `Lab prompt revision ${setup.promptRevision}` : 'main prompt'}, ${window}${memfrags}`;
         if (seen.has(text)) return;
         seen.add(text);
         lines.push(`- From reply ${index + 1}: ${text}`);
@@ -1099,6 +1123,19 @@
     };
   }
 
+  // The Lab's MemFrags switch, as data. Shown only when MemFrags is connected.
+  function memfragsView() {
+    const on = memfragsOn();
+    return {
+      shown: memfragsConnected(),
+      buttons: [
+        { id: 'off', label: 'Off', selected: !on, disabled: false },
+        { id: 'on', label: 'On', selected: on, disabled: false }
+      ],
+      note: on ? '' : 'Lab replies are sent without MemFrags. Your main chats still use them.'
+    };
+  }
+
   // The chunked-trimming choice, as data.
   function windowView() {
     const choice = localWindow();
@@ -1263,6 +1300,7 @@
     part('lab').hidden = !lab;
 
     const pickSpeed = (id) => setSpeedTest(id === 'on');
+    const pickMemfrags = (id) => setMemfrags(id === 'on');
     // While the local model answers, chunked trimming replaces Ellivien's
     // Context window (her saved number is kept, and comes back with any
     // other engine).
@@ -1295,6 +1333,10 @@
     const speed = speedView();
     renderOptions(doc, part('lab-speed'), speed, pickSpeed);
     setText('lab-speed-note', speed.note);
+    const memfragsSwitch = memfragsView();
+    part('lab-memfrags').hidden = !memfragsSwitch.shown;
+    renderOptions(doc, part('lab-memfrags-options'), memfragsSwitch, pickMemfrags);
+    setText('lab-memfrags-note', memfragsSwitch.note);
     const view = labView();
     setText('lab-prompt-note', view.promptNote);
     const checkButton = part('lab-check');
@@ -1500,6 +1542,14 @@
     const labExport = el(doc, 'button', 'escape-pod-action', "Export this chat's speed tests");
     labExport.type = 'button';
     labExport.addEventListener('click', exportSpeedTests);
+    // Only for portals with Ellivien MemFrags connected (named as she names it).
+    const memfragsBlock = buildPart(doc, 'div', '', 'lab-memfrags');
+    memfragsBlock.hidden = true;
+    memfragsBlock.append(
+      el(doc, 'p', 'escape-pod-heading', 'MemFrags'),
+      buildOptions(doc, 'lab-memfrags-options', 'MemFrags'),
+      buildPart(doc, 'p', 'escape-pod-status', 'lab-memfrags-note')
+    );
     const windowOther = buildPart(doc, 'div', '', 'lab-window-other');
     windowOther.append(
       el(doc, 'p', 'escape-pod-heading', 'Chat window'),
@@ -1513,6 +1563,7 @@
       el(doc, 'p', 'escape-pod-heading', 'Replies'),
       buildOptions(doc, 'lab-styles', 'Replies'),
       buildPart(doc, 'p', 'escape-pod-status', 'lab-style-note'),
+      memfragsBlock,
       el(doc, 'p', 'escape-pod-heading', 'Speed test mode'),
       buildOptions(doc, 'lab-speed', 'Speed test mode'),
       buildPart(doc, 'p', 'escape-pod-status', 'lab-speed-note'),
@@ -1615,6 +1666,9 @@
       windowView,
       saveLabPrompt,
       setSpeedTest,
+      memfragsView,
+      setMemfrags,
+      labSetupStamp,
       formatSpeedTest,
       speedTestMarkdown,
       prettyModelName,

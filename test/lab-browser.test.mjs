@@ -40,10 +40,11 @@ function fakeStorage(initial = {}) {
   return { getItem: (k) => (map.has(k) ? map.get(k) : null), setItem: (k, v) => map.set(k, String(v)), map };
 }
 
-const status = (engine, canSwitch = true) => ({
+const status = (engine, canSwitch = true, memfrags = false) => ({
   engine,
   source: 'saved',
   canSwitch,
+  memfrags,
   engines: {
     openai: { configured: false, missing: ['OPENAI_API_KEY'] },
     azure: { configured: true, missing: [] },
@@ -54,13 +55,13 @@ const status = (engine, canSwitch = true) => ({
 
 // A portal: her chats as `threads`, the Pod's routes answered by the real
 // stream handler with fake engines.
-function portal({ canSwitch = true, engines = {}, storage = fakeStorage(), engineReply } = {}) {
+function portal({ canSwitch = true, engines = {}, storage = fakeStorage(), engineReply, memfrags = false } = {}) {
   const sent = [];
   const local = engines.local || (async () => sse(chunk({ model: 'gemma-4-26b-a4b-it', choices: [{ delta: { content: 'Hello ' } }] }) + chunk({ choices: [{ delta: { content: 'from the Lab.' } }] }) + chunk({ choices: [{ delta: {}, finish_reason: 'stop' }], timings: TIMINGS }) + 'data: [DONE]\n\n'));
   const azure = engines.azure || (async () => sse(chunk({ model: 'gpt-4o', choices: [{ delta: { content: 'Hello from Azure.' } }] }) + chunk({ choices: [{ delta: {}, finish_reason: 'stop' }] }) + 'data: [DONE]\n\n'));
   const env = canSwitch ? ENV : { ...ENV, AUTH_SESSION_SECRET: '' };
   const fetch = async (url, init = {}) => {
-    if (url.startsWith('/.netlify/functions/escape-pod-engine')) return engineReply ? engineReply() : json(200, status('azure', canSwitch));
+    if (url.startsWith('/.netlify/functions/escape-pod-engine')) return engineReply ? engineReply() : json(200, status('azure', canSwitch, memfrags));
     if (url === '/.netlify/functions/escape-pod-stream') {
       sent.push(JSON.parse(init.body));
       const request = new Request(`https://portal.example${url}`, { ...init, headers: { ...init.headers, host: 'portal.example', Authorization: `Bearer ${token()}` } });
@@ -417,4 +418,57 @@ test('All at once in the Lab: still the Lab’s engine through the stream route,
   assert.equal(p.sent[0].engine, 'local');
   assert.equal(container.children.filter((n) => n.className === 'message assistant').length, 1);
   assert.deepEqual(plain(p.pod.replyExtras()).speedTest, undefined, 'speed tests off: nothing timed');
+});
+
+// ── The MemFrags switch ────────────────────────────────────────────────────
+
+test('without MemFrags connected there’s no MemFrags switch, and Lab messages say nothing about it', async () => {
+  const p = portal();
+  await p.pod.refresh();
+  p.context.currentThreadId = 'lab1';
+  assert.equal(p.pod._internals.memfragsView().shown, false);
+  await replyIn(p, 'lab1').run();
+  assert.equal('memfrags' in p.sent[0], false);
+  assert.equal('memfrags' in plain(p.pod.replyExtras()).labSetup, false);
+});
+
+test('with MemFrags connected: the Lab’s switch is on by default, and off leaves fragments out of Lab replies only', async () => {
+  const storage = fakeStorage();
+  const p = portal({ memfrags: true, storage });
+  await p.pod.refresh();
+  p.context.currentThreadId = 'lab1';
+  const view = plain(p.pod._internals.memfragsView());
+  assert.equal(view.shown, true);
+  assert.deepEqual(view.buttons.map((b) => [b.label, b.selected]), [['Off', false], ['On', true]]);
+  await replyIn(p, 'lab1').run();
+  assert.equal('memfrags' in p.sent[0], false, 'on: nothing extra sent');
+  assert.equal(plain(p.pod.replyExtras()).labSetup.memfrags, true);
+
+  p.pod._internals.setMemfrags(false);
+  assert.equal(JSON.parse(storage.getItem('escapePodLab')).memfrags, false, 'saved on this device');
+  assert.match(p.pod._internals.memfragsView().note, /without MemFrags\. Your main chats still use them/);
+  await replyIn(p, 'lab1').run();
+  assert.equal(p.sent[1].memfrags, false);
+  assert.equal(plain(p.pod.replyExtras()).labSetup.memfrags, false);
+
+  await replyIn(p, 'main1').run();
+  assert.equal('memfrags' in p.sent[2], false, 'main chats always use MemFrags');
+  p.pod._internals.setMemfrags(true);
+  assert.equal(p.pod._internals.labSettings().memfrags, false, 'can’t be changed from a main chat');
+});
+
+test('the speed-test export notes whether MemFrags was on', () => {
+  const { speedTestMarkdown } = portal().pod._internals;
+  const text = speedTestMarkdown({
+    title: 'x',
+    lab: true,
+    messages: [
+      { role: 'user', content: 'a' },
+      { role: 'assistant', content: 'b', labSetup: { engine: 'local', promptRevision: 0, minUser: 5, windowChunk: 7, memfrags: false } },
+      { role: 'user', content: 'c' },
+      { role: 'assistant', content: 'd', labSetup: { engine: 'local', promptRevision: 0, minUser: 5, windowChunk: 7, memfrags: true } }
+    ]
+  });
+  assert.match(text, /- From reply 1: engine local, main prompt, chunked trimming: at least 5 of your messages, dropping 7 at a time, MemFrags off/);
+  assert.match(text, /- From reply 2: .*, MemFrags on/);
 });

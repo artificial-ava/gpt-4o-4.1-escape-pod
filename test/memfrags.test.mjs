@@ -129,13 +129,15 @@ const ENV = {
 // hooks.cjs connected as integrations/memfrags/README.md shows, with a fake
 // store standing in for MemFrags' Cloudflare store.
 const connectedHooks = {
-  async prepareMessages(messages, { engine } = {}) {
+  async prepareMessages(messages, { engine, memfragsOff } = {}) {
+    if (memfragsOff) return messages;
     const fragments = await (async () => LIBRARY)();
     return withMemFrags(messages, { engine, fragments, memfrags });
-  }
+  },
+  memfrags: true
 };
 
-async function sendThrough(engine) {
+async function sendThrough(engine, extra = {}) {
   let sent = null;
   const fetcher = async (url, init) => {
     sent = JSON.parse(init.body);
@@ -147,7 +149,7 @@ async function sendThrough(engine) {
   const request = new Request('https://portal.example/.netlify/functions/escape-pod-stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', host: 'portal.example' },
-    body: JSON.stringify({ messages: chat('How is Robin doing?') })
+    body: JSON.stringify({ messages: chat('How is Robin doing?'), ...extra })
   });
   await (await handleStream(request, { env: { ...ENV, ESCAPE_POD_ENGINE: engine }, fetcher, hooks: connectedHooks, pingMs: 20, deadlineMs: 2000 })).text();
   return sent;
@@ -163,4 +165,31 @@ test('connected: Azure receives MemFrags’ own note right after the prompt', as
   const sent = await sendThrough('azure');
   assert.equal(sent.messages[1].role, 'system');
   assert.match(sent.messages[1].content, /^## Relevant Context \(triggered by this conversation\):\nRobin is the user’s oldest friend\./);
+});
+
+// ── The Lab's MemFrags switch ──────────────────────────────────────────────
+
+test('the guide’s hooks block skips MemFrags when the switch is off, and tells the Pod it’s connected', () => {
+  const guide = readFileSync(new URL('../integrations/memfrags/README.md', import.meta.url), 'utf8');
+  assert.match(guide, /async function prepareMessages\(messages, \{ engine, memfragsOff \} = \{\}\) \{\n  \/\/ [^\n]*\n  if \(memfragsOff\) return messages;/);
+  assert.match(guide, /module\.exports = \{ prepareMessages, memfrags: true \};/);
+});
+
+test('switched off for a Lab reply: no fragment on any engine, and the switch itself isn’t sent on', async () => {
+  for (const engine of ['local', 'azure']) {
+    const sent = await sendThrough(engine, { memfrags: false });
+    assert.doesNotMatch(JSON.stringify(sent.messages), /oldest friend|Memory fragment/, engine);
+    assert.equal('memfrags' in sent, false);
+  }
+  const on = await sendThrough('azure', { memfrags: true });
+  assert.match(JSON.stringify(on.messages), /oldest friend/, 'only false turns it off');
+});
+
+test('the engine check says whether MemFrags is connected; the Pod’s own hooks say it isn’t', async () => {
+  const { handleEngine } = require('../netlify/functions/_escape-pod/engine-handler.cjs');
+  const ask = () => new Request('https://portal.example/.netlify/functions/escape-pod-engine', { headers: { host: 'portal.example' } });
+  const env = { ESCAPE_POD_ENGINE: 'azure', AZURE_OPENAI_ENDPOINT: 'https://x.example', AZURE_OPENAI_API_KEY: 'k', AZURE_OPENAI_DEPLOYMENT: 'd' };
+  assert.equal((await (await handleEngine(ask(), { env, hooks: connectedHooks })).json()).memfrags, true);
+  assert.equal((await (await handleEngine(ask(), { env })).json()).memfrags, false);
+  assert.equal(defaultHooks.memfrags, undefined);
 });

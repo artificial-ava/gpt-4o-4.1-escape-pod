@@ -46,12 +46,16 @@ const { createEllivienCloudflareKvMemoryStore } = require('../use-ellivien-cloud
 // Worker and sync token; no new settings).
 const store = createEllivienCloudflareKvMemoryStore();
 
-async function prepareMessages(messages, { engine } = {}) {
+async function prepareMessages(messages, { engine, memfragsOff } = {}) {
+  // The Lab's MemFrags switch is off for this reply: leave fragments out.
+  if (memfragsOff) return messages;
   const fragments = await store.load();
   return withMemFrags(messages, { engine, fragments, memfrags });
 }
 
-module.exports = { prepareMessages };
+// `memfrags: true` tells the Pod MemFrags is connected, so the Lab shows its
+// MemFrags switch.
+module.exports = { prepareMessages, memfrags: true };
 ```
 
 If the store can't be reached for a moment, MemFrags' own store hands back
@@ -61,6 +65,14 @@ a conversation.
 
 If your `hooks.cjs` already does something else (for another add-on), keep
 that and add the MemFrags call to it.
+
+## The Lab's MemFrags switch
+
+Once connected, the Lab's settings show **MemFrags: Off / On** (on unless you
+turn it off). With it off, Lab replies are sent without fragments, on every
+engine, so you can compare a setup with and without them. It's saved on this
+device, and each Lab reply's setup records whether MemFrags was on, as does
+the speed-test export. Your main chats always use MemFrags as usual.
 
 ## Checks after connecting
 
@@ -72,6 +84,8 @@ that and add the MemFrags call to it.
    reply after it still knows it while that message is in the chat window.
 4. A partial word doesn't trigger a fragment (MemFrags' own rule).
 5. With the fragment store unreachable, chat still works on every engine.
+6. The Lab's settings show "MemFrags". With it off, the same trigger in a Lab
+   chat brings in no fragment; main chats still get it.
 
 For coding AIs: merge, don't replace. Keep the owner's existing hooks, paths,
 model, prompt and settings, and test locally before anything is deployed.

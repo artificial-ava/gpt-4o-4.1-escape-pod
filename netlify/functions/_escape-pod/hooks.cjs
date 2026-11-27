@@ -16,6 +16,10 @@
  * optional connector for it (memfrags.cjs) that also lays fragments out the
  * fast way for a local model. Without MemFrags, ignore it.
  *
+ * `memfragsOff` is true when the Lab's MemFrags switch is off for this reply
+ * (only shown when this file exports `memfrags: true`, as the MemFrags guide
+ * does).
+ *
  * `messages` is what the portal sent: [{ role, content }, …], with the
  * companion prompt first. Return the messages to send. Insert extra context
  * as { role: 'system', content } right after the first message, as MemFrags
@@ -27,8 +31,9 @@
  * stop a conversation.
  */
 
-async function prepareMessages(messages, { engine } = {}) {
+async function prepareMessages(messages, { engine, memfragsOff } = {}) {
   void engine;
+  void memfragsOff;
   return messages;
 }
 

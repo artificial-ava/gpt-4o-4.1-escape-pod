@@ -4,8 +4,10 @@
  * GPT-4o Escape Pod — the streaming route's work, kept apart from the
  * Netlify function file (escape-pod-stream.mjs) so it can be tested directly.
  *
- * POST { messages, reasoningEffort?, verbosity?, engine? } → a streamed reply
- * from the chosen engine. `engine` is the Lab's own choice for one message;
+ * POST { messages, reasoningEffort?, verbosity?, engine?, memfrags? } → a
+ * streamed reply from the chosen engine. `memfrags: false` (sent by the Lab's
+ * MemFrags switch) skips MemFrags for this one reply; it can only leave
+ * context out, never add any. `engine` is the Lab's own choice for one message;
  * it's accepted only on Password + KV portals (the request is already signed
  * in by then) and only for an engine that's set up. OpenAI replies shown all at once keep using the portal's own
  * openai-proxy; the browser sends OpenAI here only for As it's written.
@@ -44,7 +46,7 @@ async function handleStream(req, options = {}) {
     return json(400, { error: 'messages must be an array', errorCode: 'invalid_messages' });
   }
 
-  const { engine: labEngine, ...request } = payload;
+  const { engine: labEngine, memfrags: memfragsChoice, ...request } = payload;
   let setting;
   if (labEngine !== undefined) {
     if (!passwordProtected(env)) {
@@ -93,7 +95,7 @@ async function handleStream(req, options = {}) {
 
   let messages = payload.messages;
   try {
-    const prepared = await hooks.prepareMessages(messages, { engine });
+    const prepared = await hooks.prepareMessages(messages, { engine, memfragsOff: memfragsChoice === false });
     if (Array.isArray(prepared)) messages = prepared;
     else console.warn('[escape-pod] hooks.prepareMessages did not return an array; sending without it');
   } catch (error) {
