@@ -303,7 +303,10 @@ function localTarget(config) {
       for (const field of LOCAL_UNSUPPORTED_FIELDS) delete next[field];
       if (config.temperature !== null) next.temperature = config.temperature;
       // Strict turn-taking and a layout the model can reuse (local-shaping.cjs).
-      next.messages = shapeForLocal(next.messages);
+      // A warm-up (warmup-handler.cjs) leaves out the notes that change.
+      const warmup = next.escapePodWarmup === true;
+      delete next.escapePodWarmup;
+      next.messages = shapeForLocal(next.messages, { warmup });
       return next;
     }
   };

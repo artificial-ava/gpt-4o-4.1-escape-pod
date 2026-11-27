@@ -27,7 +27,8 @@
  *     read once, and reused after that. It stays while that message is in
  *     the chat window (with chunked trimming, until its chunk drops), and a
  *     fragment already noted earlier isn't repeated. One fixed line at the
- *     top explains these notes (it stays at the top; see local-shaping.cjs).
+ *     top explains these notes (it stays at the top; see local-shaping.cjs),
+ *     there from the first message so it never changes the top later.
  */
 
 const FRAGMENT_NOTE_OPEN = '[Memory fragment, from the portal (not part of the message)';
@@ -75,21 +76,22 @@ function withNoteFirst(content, note) {
 }
 
 // The local model's layout: fragments ride with the messages that triggered
-// them.
+// them. The line explaining those notes is always there while MemFrags has a
+// library, even before any fragment is triggered: it sits at the top, and
+// adding it later would make the model re-read the whole chat.
 function attachToMessages(messages, fragments, memfrags) {
-  if (!memfrags.extractLatestUserText(messages)) return messages;
+  const withRules = insertAfterSystem(messages, FRAGMENT_RULES_NOTE);
+  if (!memfrags.extractLatestUserText(messages)) return withRules;
   const seen = new Set();
-  let attached = false;
   const output = messages.map((message) => {
     if (message?.role !== 'user') return message;
     const text = textOf(memfrags, message.content);
     if (!text) return message;
     const fresh = uniqueByDefinition(memfrags.detectKeywords(text, fragments), seen);
     if (!fresh.length) return message;
-    attached = true;
     return { ...message, content: withNoteFirst(message.content, fragmentNote(fresh)) };
   });
-  return attached ? insertAfterSystem(output, FRAGMENT_RULES_NOTE) : messages;
+  return insertAfterSystem(output, FRAGMENT_RULES_NOTE);
 }
 
 /**

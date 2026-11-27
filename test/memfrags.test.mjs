@@ -112,7 +112,16 @@ test('local: message after message, the start of the chat stays the same, so the
 
 test('local: no message from the user with any words in it, no fragments (MemFrags’ rule)', () => {
   const messages = [{ role: 'system', content: PROMPT }, { role: 'assistant', content: 'Robin says hi.' }, { role: 'user', content: '   ' }];
-  assert.equal(withMemFrags(messages, { engine: 'local', fragments: LIBRARY, memfrags }), messages);
+  const out = withMemFrags(messages, { engine: 'local', fragments: LIBRARY, memfrags });
+  assert.deepEqual(out, [messages[0], { role: 'system', content: FRAGMENT_RULES_NOTE }, ...messages.slice(1)], 'only the fixed explanation line');
+});
+
+test('local: the explanation line is there from the first message, so a first fragment never changes the top', () => {
+  const before = withMemFrags(chat('Hello'), { engine: 'local', fragments: LIBRARY, memfrags });
+  const after = withMemFrags(chat('Hello', 'Hi!', 'How is Robin?'), { engine: 'local', fragments: LIBRARY, memfrags });
+  assert.deepEqual(after.slice(0, 3), before.slice(0, 3));
+  assert.equal(before[1].content, FRAGMENT_RULES_NOTE);
+  assert.match(after.at(-1).content, /triggered by "Robin"/);
 });
 
 // ── Through the real stream route ──────────────────────────────────────────

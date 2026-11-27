@@ -42,6 +42,7 @@
     localCheck: '/.netlify/functions/escape-pod-local-check',
     engine: '/.netlify/functions/escape-pod-engine',
     finetune: '/.netlify/functions/escape-pod-finetune',
+    warmup: '/.netlify/functions/escape-pod-local-warmup',
     openai: '/.netlify/functions/openai-proxy'
   });
 
@@ -226,7 +227,11 @@
     pendingExtras: null, // speed numbers and Lab setup for the reply being saved
     lastWindow: null, // how the last message's chat window was picked
     check: null, // the last "Check the local model" result
-    checking: false
+    checking: false,
+    sendingThreadId: '', // the chat a message is going out in
+    warmup: { controller: null, threadId: '', signature: '', result: null }, // the latest warm-up
+    warmupTimer: null,
+    lastWakeAt: 0
   };
 
   // ── The Lab and the current chat ─────────────────────────────────────────
@@ -391,8 +396,13 @@
     const all = Array.isArray(messages) ? messages : [];
     if (chatEngine() === 'local') {
       const choice = localWindow();
-      state.lastWindow = { local: true, ...choice };
-      return chunkedMessages(all, choice.minUser, choice.windowChunk);
+      const window = chunkedMessages(all, choice.minUser, choice.windowChunk);
+      // Did this message make older ones drop off? (The window without it
+      // started earlier.) Shown as ↻ on Lab speed lines.
+      const before = chunkedMessages(all.slice(0, -1), choice.minUser, choice.windowChunk);
+      const dropped = before.length > 0 && window[0] !== before[0];
+      state.lastWindow = { local: true, ...choice, dropped };
+      return window;
     }
     state.lastWindow = { local: false, size: contextWindowSize };
     return contextWindowSize === 0 ? all : all.slice(-contextWindowSize);
@@ -421,6 +431,141 @@
 
   function setMemfrags(on) {
     if (inLab()) saveLabSettings({ memfrags: Boolean(on) });
+  }
+
+  // ── Local-model warm-ups ─────────────────────────────────────────────────
+  //
+  // A local model can skip re-reading the start of a request that matches the
+  // one before it. So right after each reply, and when a chat is opened, the
+  // chat so far goes to the model ahead of time (escape-pod-local-warmup),
+  // asking for one token. When you send, only your new words and the notes
+  // that change are left to read.
+  //
+  // The warm-up is the window your next message will get, as if it were
+  // already sent: when that message will make older ones drop off, the drop
+  // and its full re-read happen now, while you read and type.
+  //
+  // A message sent in the same chat lets a warm-up still reading finish (the
+  // message needs that same reading, and waits right behind it). A warm-up
+  // for another chat is stopped.
+
+  // Always on while the local model answers, in main chats and the Lab.
+  function warmupsOn() {
+    return chatEngine() === 'local';
+  }
+
+  // The window the next message will get, without that message.
+  function nextWindow(thread) {
+    const all = Array.isArray(thread && thread.messages) ? thread.messages : [];
+    const choice = localWindow();
+    const next = { role: 'user', content: '' };
+    return chunkedMessages(all.concat([next]), choice.minUser, choice.windowChunk).filter((message) => message !== next);
+  }
+
+  // What the next message will start with: the prompt as Ellivien's
+  // sendMessage() builds it (with the Lab's prompt in the Lab), then the
+  // window. Null without a prompt.
+  function warmupMessages(thread) {
+    const main = mainPrompt();
+    if (!main) return null;
+    const time = typeof root.getLocalTimeContext === 'function' ? String(root.getLocalTimeContext() || '') : '';
+    const prompt = systemPrompt(main);
+    return [{ role: 'system', content: time ? `${prompt}\n\n${time}` : prompt }, ...nextWindow(thread)];
+  }
+
+  function warmupSignature(thread, messages) {
+    const last = messages[messages.length - 1] || {};
+    const lastText = typeof last.content === 'string' ? last.content : JSON.stringify(last.content || '');
+    const choice = localWindow();
+    return [
+      thread.id,
+      messages.length,
+      (thread.messages || []).length,
+      `${lastText.length}:${lastText.slice(-40)}`,
+      inLab(thread) ? `lab:${labPromptRevision()}:${labSettings().engine}:${memfragsConnected() ? memfragsOn() : ''}` : 'main',
+      `${choice.minUser}/${choice.windowChunk}`,
+      String(messages[0].content).replace(/\n\nThe user[’']s device currently reports [^\n]*$/, '').length
+    ].join('|');
+  }
+
+  function scheduleWarmup() {
+    clearTimeout(state.warmupTimer);
+    state.warmupTimer = setTimeout(() => {
+      state.warmupTimer = null;
+      runWarmup();
+    }, 0);
+  }
+
+  function stopWarmup() {
+    if (state.warmup.controller) state.warmup.controller.abort();
+    state.warmup = { controller: null, threadId: '', signature: '', result: null };
+  }
+
+  async function runWarmup() {
+    if (!state.engineStatus || !warmupsOn() || state.sendingThreadId) return;
+    if (root.navigator && root.navigator.onLine === false) return;
+    const doc = root.document;
+    if (doc && doc.visibilityState === 'hidden') return;
+    const thread = currentThread();
+    if (!thread || !thread.id) return;
+    const messages = warmupMessages(thread);
+    if (!messages) return;
+    const signature = warmupSignature(thread, messages);
+    if (state.warmup.signature === signature) return;
+    stopWarmup();
+    const controller = typeof root.AbortController === 'function' ? new root.AbortController() : null;
+    const warmup = { controller, threadId: thread.id, signature, result: null };
+    state.warmup = warmup;
+    const lab = inLab(thread);
+    const labEngine = lab && state.engineStatus.canSwitch ? labSettings().engine : '';
+    const memfrags = lab && memfragsConnected() ? memfragsOn() : null;
+    try {
+      const response = await root.fetch(ROUTES.warmup, {
+        method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        ...(controller ? { signal: controller.signal } : {}),
+        body: JSON.stringify({
+          messages,
+          ...(labEngine ? { engine: labEngine } : {}),
+          ...(memfrags === false ? { memfrags: false } : {})
+        })
+      });
+      warmup.result = await readJson(response);
+    } catch {
+      // Only a head start: failing or being stopped changes nothing.
+      warmup.result = { warmed: false, reason: 'stopped' };
+    } finally {
+      warmup.controller = null;
+    }
+  }
+
+  // A message is going out in `thread`: no new warm-up starts, and one for
+  // another chat is stopped. One still reading this chat is left to finish.
+  function beforeSend(thread) {
+    clearTimeout(state.warmupTimer);
+    state.warmupTimer = null;
+    state.sendingThreadId = (thread && thread.id) || 'sending';
+    if (state.warmup.controller && state.warmup.threadId !== (thread && thread.id)) stopWarmup();
+  }
+
+  // ── Waking the chat function while you type ──────────────────────────────
+
+  // A function that hasn't run for a while starts cold, which adds a moment
+  // to the first reply after a pause. While you type, the Pod's chat
+  // function gets a small ping (at most once a minute) so it's already
+  // running when you send. Only when the reply will go through the Pod.
+  const WAKE_EVERY_MS = 60 * SECOND;
+
+  function wakeChatFunction(now = Date.now()) {
+    if (!state.engineStatus || !root.fetch) return false;
+    if (now - state.lastWakeAt < WAKE_EVERY_MS) return false;
+    if (root.navigator && root.navigator.onLine === false) return false;
+    if (!inLab() && chooseRoute(currentEngine(), replyStyle()) === 'openai') return false;
+    state.lastWakeAt = now;
+    root
+      .fetch(ROUTES.stream, { method: 'POST', headers: authHeaders({ 'X-Escape-Pod-Wake': '1' }), keepalive: true })
+      .catch(() => {});
+    return true;
   }
 
   // Which engine answers in the current chat: the Lab's own choice in the
@@ -518,6 +663,15 @@
   */
   async function getReply(options) {
     const opts = options || {};
+    beforeSend(opts.thread || currentThread());
+    try {
+      return await sendReply(opts);
+    } finally {
+      state.sendingThreadId = '';
+    }
+  }
+
+  async function sendReply(opts) {
     const doc = opts.document || root.document;
     const fetcher = opts.fetch || root.fetch.bind(root);
     const render = opts.render || ((text) => String(text));
@@ -650,7 +804,7 @@
     bubble.show(text);
 
     const speedTest = timing
-      ? buildSpeedTest({ sentAt, firstWordAt, doneAt, engine: answeredBy, model, timings, failed: problem ? 'stopped' : cutOff ? 'cut off' : '' })
+      ? buildSpeedTest({ sentAt, firstWordAt, doneAt, engine: answeredBy, model, timings, failed: problem ? 'stopped' : cutOff ? 'cut off' : '', dropped: Boolean(state.lastWindow && state.lastWindow.local && state.lastWindow.dropped) })
       : null;
     // A Lab chat answered by the local model is named after the model on its
     // first reply ("Gemma 4 26B-A4B #2"), as in the portal the Pod came from.
@@ -677,6 +831,8 @@
   function replyExtras() {
     const extras = state.pendingExtras || {};
     state.pendingExtras = null;
+    // The page saves the reply right after this: then warm up for the next.
+    scheduleWarmup();
     return extras;
   }
 
@@ -699,9 +855,10 @@
   }
 
   // One reply's numbers, measured from tapping Send.
-  function buildSpeedTest({ sentAt, firstWordAt, doneAt, engine, model, timings, failed }) {
+  function buildSpeedTest({ sentAt, firstWordAt, doneAt, engine, model, timings, failed, dropped }) {
     const local = localNumbers(timings);
     return {
+      ...(dropped ? { dropped: true } : {}),
       firstWordMs: firstWordAt ? Math.round(firstWordAt - sentAt) : null,
       totalMs: Math.round(doneAt - sentAt),
       ...(engine ? { engine } : {}),
@@ -780,6 +937,7 @@
     parts.push(speedTest.failed ? `${speedTest.failed} after ${seconds(speedTest.totalMs)}` : `done ${seconds(speedTest.totalMs)}`);
     const name = engineName(speedTest);
     if (name) parts.push(name);
+    if (speedTest.dropped) parts.push('↻ older messages dropped');
     const local = formatLocalNumbers(speedTest.local);
     return `⏱ ${parts.join(' · ')}${local ? `\n${local}` : ''}`;
   }
@@ -797,6 +955,8 @@
 
   // After the page draws a chat: the speed line under each timed reply.
   function afterRender() {
+    // A chat was opened (or drawn again): warm it up if it isn't already.
+    scheduleWarmup();
     const doc = root.document;
     const thread = currentThread();
     if (!doc || !thread || !Array.isArray(thread.messages)) return;
@@ -1395,6 +1555,8 @@
     renderSetting();
     renderLabButton();
     renderPill();
+    // A changed engine, window or prompt may need a fresh warm-up.
+    scheduleWarmup();
   }
 
   function mainPrompt() {
@@ -1621,6 +1783,13 @@
       pillEl.hidden = true;
       input.parentNode.insertBefore(pillEl, input);
     }
+    const box = doc.getElementById('input');
+    if (box && !box.dataset.escapePodWake) {
+      box.dataset.escapePodWake = '1';
+      box.addEventListener('input', () => {
+        if (String(box.value || '').trim()) wakeChatFunction();
+      });
+    }
     render();
     refreshEngine();
     doc.addEventListener('visibilitychange', () => {
@@ -1668,6 +1837,9 @@
       setSpeedTest,
       memfragsView,
       setMemfrags,
+      warmupMessages,
+      runWarmup,
+      wakeChatFunction,
       labSetupStamp,
       formatSpeedTest,
       speedTestMarkdown,

@@ -35,6 +35,10 @@ async function handleStream(req, options = {}) {
   if (!isAuthorized(req, env)) {
     return json(401, { error: 'Unauthorized' }, { 'WWW-Authenticate': 'Bearer' });
   }
+  // A wake-up ping, sent by the page while you type, so this function is
+  // already running when you send (a function that hasn't run for a while
+  // starts cold). It does nothing else.
+  if (req.headers.get('x-escape-pod-wake')) return new Response(null, { status: 204 });
 
   let payload;
   try {

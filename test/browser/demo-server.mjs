@@ -14,6 +14,7 @@
 // Password for the Password + KV version: demo
 // Test words in a message: "busy" (the engine says it's busy), "cut" (the
 // reply breaks off partway).
+// GET /demo/local-requests lists what the fake local model was sent.
 // GET /demo/finetune-low leaves the awake fine-tune with 4 minutes.
 // GET /demo/local-offline and /demo/local-online turn the fake local model
 // off and on.
@@ -207,6 +208,7 @@ async function fakeOutside(url, init = {}) {
   if (u.hostname === 'local-model.demo') {
     if (!localOnline) throw new TypeError('fetch failed');
     if (u.pathname === '/v1/models') return json(200, { data: [{ id: 'gemma-4-26b-a4b-it' }] });
+    localRequests.push({ at: Date.now(), max_tokens: body.max_tokens, messages: body.messages });
     return localAnswer(REPLIES.local);
   }
   if (u.hostname === 'login.microsoftonline.com') return json(200, { access_token: 'demo-azure-token' });
@@ -236,6 +238,9 @@ async function fakeOutside(url, init = {}) {
   }
   return realFetch(url, init);
 }
+
+// What the fake local model was sent (GET /demo/local-requests).
+const localRequests = [];
 
 globalThis.fetch = async (url, init) => fakeOutside(typeof url === 'string' ? url : url.url, init);
 
@@ -271,6 +276,9 @@ createServer(async (req, res) => {
     if (url.pathname === '/demo/local-offline' || url.pathname === '/demo/local-online') {
       localOnline = url.pathname.endsWith('online');
       return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ localOnline }));
+    }
+    if (url.pathname === '/demo/local-requests') {
+      return void res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(localRequests));
     }
     if (url.pathname === '/demo/finetune-low') {
       const raw = kv.get('escape-pod-finetune');

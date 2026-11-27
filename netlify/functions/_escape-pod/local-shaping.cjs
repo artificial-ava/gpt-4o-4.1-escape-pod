@@ -23,7 +23,13 @@
  *    the MemFrags connector's one-line explanation) stay at the top with the
  *    prompt instead, so they're read once.
  *
- * 3. Half an emoji (a "lone surrogate", left when text is cut between an
+ * 3. Warm-ups (warmup-handler.cjs). A warm-up is the chat so far, sent ahead
+ *    of the next message so the model has already read it. It must end
+ *    exactly where the next real message will begin, so the notes that
+ *    change every message (the time, other add-ons' notes) are left out
+ *    instead of moved: in the real message they go in front of its words.
+ *
+ * 4. Half an emoji (a "lone surrogate", left when text is cut between an
  *    emoji's two halves) makes llama.cpp reject the whole request as invalid
  *    JSON. Each half is sent as the replacement character instead.
  */
@@ -88,7 +94,7 @@ function notesBlock(notes) {
   return `${NOTES_OPEN}\n\n${notes.join('\n\n')}\n${NOTES_CLOSE}`;
 }
 
-function shapeForLocal(messages) {
+function shapeForLocal(messages, { warmup = false } = {}) {
   if (!Array.isArray(messages)) return messages;
   let basePrompt = '';
   const stable = [];
@@ -121,7 +127,7 @@ function shapeForLocal(messages) {
   if (turns[0]?.role === 'assistant') turns.unshift({ role: 'user', content: CONTINUES });
 
   const systemParts = [...(basePrompt ? [basePrompt] : []), ...stable];
-  if (notes.length) {
+  if (notes.length && !warmup) {
     let newestUser = -1;
     for (let i = turns.length - 1; i >= 0; i -= 1) {
       if (turns[i].role === 'user' && isPlainTurn(turns[i])) {

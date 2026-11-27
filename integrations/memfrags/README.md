@@ -21,7 +21,8 @@ this step they get no fragments.
   re-reading the start of a chat it has already read, so the fragment is read
   once and reused after that, instead of making the model re-read the whole
   chat whenever a new fragment matches. It stays while that message is in the
-  chat window. One fixed line at the top explains these notes.
+  chat window. One fixed line at the top explains these notes; it's there from
+  the first message, so a first fragment never changes the top of the chat.
 
 It uses MemFrags' own matcher and the same fragment library and store your
 proxy already uses. Nothing about MemFrags changes.
