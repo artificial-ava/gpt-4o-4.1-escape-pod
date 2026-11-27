@@ -10,6 +10,7 @@
  */
 
 const control = require('./finetune-control.cjs');
+const { startWatcher } = require('./finetune-watch.cjs');
 const { isAuthorized } = require('./auth.cjs');
 
 function json(status, body, headers = {}) {
@@ -37,7 +38,12 @@ async function handleFinetune(req, options = {}) {
       } catch {
         return json(400, { error: 'The request was not valid JSON', errorCode: 'invalid_json' });
       }
-      if (payload.action === 'wake') return json(200, await control.wake(deps));
+      if (payload.action === 'wake') {
+        const status = await control.wake(deps);
+        // With PulseTap installed: a notification when it's ready.
+        if (status.state === 'waking') await startWatcher(req, deps);
+        return json(200, status);
+      }
       if (payload.action === 'sleep') return json(200, await control.sleep('manual', deps));
       return json(400, { error: 'The action must be "wake" or "sleep"', errorCode: 'unknown_action' });
     }

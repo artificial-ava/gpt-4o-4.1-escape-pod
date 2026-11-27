@@ -13,6 +13,12 @@ renderThreadList() and createNewThread() functions from both versions of
 index.html (test/fixtures/ellivien/send-message-*.js.txt and
 thread-functions-*.js.txt), to test the Pod's edits against her real code.
 
+Its optional "awake" notification works with Ellivien PulseTap
+(https://github.com/ellivien/pulsetap, Copyright 2026 Ellivien, Apache
+License 2.0) and calls PulseTap's own code in the portal it's installed in.
+The tests include PulseTap's netlify/functions/pulsetap-common.cjs unchanged
+(test/fixtures/pulsetap/pulsetap-common.cjs), used only by the tests.
+
 The GPT-4o Escape Pod is not affiliated with or endorsed by OpenAI or
 Microsoft. "Ellivien" is named only to describe the portal this add-on is
 built for.

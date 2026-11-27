@@ -38,6 +38,10 @@ const WARN_MINUTES = 5;
 const STRAY_CHECK_MS = 15 * 60 * 1000;
 const MINUTE = 60 * 1000;
 const SEEN_RECENTLY_MS = 45 * 1000;
+// The optional ready notification (finetune-watch.cjs): check every 15
+// seconds, for up to 12 minutes, whether the woken fine-tune answers.
+const WATCH_LIMIT_MS = 12 * MINUTE;
+const WATCH_INTERVAL_MS = 15 * 1000;
 
 class FinetuneControlError extends Error {
   constructor(code, message, statusCode = 500) {
@@ -433,6 +437,33 @@ async function seenRecently(options = {}) {
   return Boolean(state.lastSeenAt) && nowMs - Number(state.lastSeenAt) < SEEN_RECENTLY_MS;
 }
 
+// After a wake: waits until the fine-tune actually answers (probe), marks it
+// ready, then calls notify(minutesLeft) unless the portal was open and
+// visible in the last 45 seconds. Stops if it's put back to sleep, and gives
+// up after 12 minutes.
+async function watchUntilReady({ probe, notify, wait, ...options } = {}) {
+  const deps = defaultDeps(options);
+  const config = controlConfig(deps.env);
+  const pause = wait || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  const startedMs = deps.now();
+  while (deps.now() - startedMs < WATCH_LIMIT_MS) {
+    const state = await loadState(deps.now(), config, deps);
+    if (!state.awake) return { result: 'asleep' };
+    let ready = Boolean(state.awake.readyAt);
+    if (!ready) ready = await probe().catch(() => false);
+    if (ready) {
+      await markReady(deps);
+      const latest = await loadState(deps.now(), config, deps);
+      const seen = latest.lastSeenAt && deps.now() - Number(latest.lastSeenAt) < SEEN_RECENTLY_MS;
+      if (seen) return { result: 'ready', notified: false };
+      await notify(Math.floor(minutesLeft(latest, deps.now())));
+      return { result: 'ready', notified: true };
+    }
+    await pause(WATCH_INTERVAL_MS);
+  }
+  return { result: 'timeout' };
+}
+
 // Every minute: sleep when idle or out of minutes; while asleep, every 15
 // minutes, delete any deployment the state doesn't know about. Never wakes.
 async function tick(options = {}) {
@@ -472,5 +503,6 @@ module.exports = {
   touch,
   markReady,
   seenRecently,
+  watchUntilReady,
   tick
 };
