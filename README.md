@@ -1,25 +1,75 @@
 # GPT-4o Escape Pod
 
-An open-source add-on for Ellivien companion portals that lets a companion run
-on four engines — **OpenAI**, **Azure OpenAI**, **an Azure fine-tune** or **a
-local model on your own computer** — chosen from the portal's Settings, with a
-**Lab** for trying them side by side.
+An open-source add-on for the
+[Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal)
+that lets a companion on GPT-4o run on four engines — **OpenAI**, **Azure OpenAI**, 
+**an Azure fine-tune** or **a local model on your own computer** — chosen from 
+the portal's Settings, with a **Lab** for testing local models.
+
+## Why
 
 OpenAI has announced that GPT-4o leaves its API on 14 January 2027. The Pod
 gives a companion somewhere to go, without changing the portal's chats,
-prompt, sign-in or sync:
+prompt, sign-in or sync.
 
-- **Azure** offers the unchanged `gpt-4o-2024-11-20`. Microsoft lists its
-  retirement as 14 April 2027.
-- **An Azure fine-tune** of `gpt-4o-2024-08-06` is your own copy of the model.
-  Once created, fine-tuned deployments have shown a retirement date of April
-  2028 in Azure, later than Microsoft's public table (1 October 2027). Check
-  the date your own deployment shows before relying on it.
-- **A local model** runs on your own computer and has no end date.
+**Azure** offers the unchanged `gpt-4o-2024-11-20` with a listed retirement 
+of 14 April 2027.
+
+**An Azure fine-tune** of `gpt-4o-2024-08-06` is your own copy of the model. 
+Once created, fine-tuned deployments have shown a retirement date of April 
+2028 in Azure, later than Microsoft's public table (1 October 2027). Check 
+the date your own deployment shows before relying on it.
+
+(Dates checked 27 November 2026. They can change, so check the links and 
+the date on your own fine-tune deployment before relying on them.)
+
+Once the API is gone, a **local model** is where your companion can go next. 
+It runs on your own computer, so nothing retires it, and you can fine-tune it
+to be your companion. But first, you have to pick which local model you will 
+use. The Lab section of the GPT-4o Escape Pod gives you the ideal place to 
+experiment with different local models and choose which one will work best. 
 
 The Pod is not affiliated with or endorsed by OpenAI or Microsoft.
 
-## Best fit: an existing Ellivien portal
+## What you get
+
+- **An Engine choice in Settings:** OpenAI, Azure, Fine-tune or Local model.
+  An engine that isn't set up is greyed out and names the settings it's
+  missing. A message never quietly goes to a different engine.
+- **Replies: All at once or As it's written.** OpenAI replies shown all at
+  once use the portal's own route, exactly as before. Everything else streams
+  through the Pod, with a "still reading" ping so slow local models aren't cut
+  off by Netlify, and a clean "cut off" note if a reply runs out of time.
+- **A Wake / Sleep switch for the fine-tune.** Azure bills a fine-tuned
+  deployment by the hour while it exists, so the Pod creates it when you wake
+  it and deletes it when you're done: after a few quiet minutes, or when the
+  day's minutes run out. A daily allowance (30 minutes, rolling over to at
+  most 60) keeps the cost predictable.
+- **A Lab to test the local model in.** Its own chats, prompt and engine, so
+  you can try a model or a prompt without touching your main chats. Speed
+  test mode times every reply, with the local model's own reading and
+  writing numbers, and exports a chat's results. "Check the local model"
+  tests the whole path, step by step.
+- **The fastest a local model can be on your computer.** The Pod lays out
+  every message so the model can reuse what it has already read:
+  - **warm-ups:** after every reply, the model reads the chat ahead of time,
+    so your next message only has to add what's new;
+  - **chunked trimming:** older messages drop off a chunk at a time instead
+    of one by one, so the start of the chat stays the same between drops;
+  - **the parts that change go last:** the time and anything else that
+    changes go next to your newest message, not at the top;
+  - **a wake-up ping while you type,** so the portal's server is already
+    running when you send;
+  - **"still reading" pings,** so a slow first word isn't cut off by
+    Netlify's time limit.
+- **Your portal's language.** Everything the Pod adds follows the Interface
+  language you chose in Ellivien's settings, in all 13 of its languages.
+
+This is fully compatible with the Ellivien OpenAI Companion Portal, in both
+its basic and Password + KV Sync versions. It is not affiliated with or
+endorsed by OpenAI or Microsoft.
+
+## Compatibility
 
 The Pod is built for the
 [Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal)
@@ -54,37 +104,6 @@ coding AI, then use this prompt:
 
 Never put real keys, prompts or conversations in a repository or an attached
 ZIP.
-
-## What the owner gets
-
-- **An Engine choice in Settings:** OpenAI, Azure, Fine-tune or Local model.
-  An engine that isn't set up is greyed out and names the settings it's
-  missing. A message never quietly goes to a different engine.
-- **Replies: All at once or As it's written.** OpenAI replies shown all at
-  once use the portal's own route, exactly as before. Everything else streams
-  through the Pod, with a "still reading" ping so slow local models aren't cut
-  off by Netlify, and a clean "cut off" note if a reply runs out of time.
-- **A Wake / Sleep switch for the fine-tune.** Azure bills a fine-tuned
-  deployment by the hour while it exists, so the Pod creates it when you wake
-  it and deletes it when you're done: after a few quiet minutes, or when the
-  day's minutes run out. A daily allowance (30 minutes, rolling over to at
-  most 60) keeps the cost predictable.
-- **A local model that starts fast.** The Pod lays out every request so the
-  model can reuse what it has already read: the parts that change go next to
-  the newest message, older messages drop off a chunk at a time instead of
-  one by one, and the chat is read ahead of time after every reply
-  (warm-ups). See [`docs/local-model.md`](docs/local-model.md).
-- **The Lab:** its own chats, prompt and engine, so you can try a model or a
-  prompt without touching your main chats. Lab chats are named after the
-  local model ("Gemma 4 26B-A4B #2"). Speed test mode times every reply, with
-  the local model's own reading and writing numbers, and exports a chat's
-  results as Markdown. "Check the local model" tests the whole path, step by
-  step. While you're in the Lab, the sidebar says so: "New Lab thread" and
-  "Lab settings".
-- **Your portal's language.** Everything the Pod adds follows the Interface
-  language you chose in Ellivien's settings, in all 13 of its languages. The
-  translations were written by Claude; corrections from native speakers are
-  welcome. Speed-test exports stay in English, so results can be compared.
 
 ## Optional extras
 
