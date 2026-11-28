@@ -6,7 +6,7 @@ The detailed guide for the person or coding AI doing the install. Read
 
 Works with both versions of the
 [Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal),
-tested at commit `7f8eeb1`: the basic `index.html`, and
+tested at release v0.1.3 (commit `f850e82`): the basic `index.html`, and
 `Password + KV Sync - Activate Later/`. Use whichever one the portal is built
 from.
 

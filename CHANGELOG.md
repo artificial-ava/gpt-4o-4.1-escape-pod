@@ -34,5 +34,9 @@ The first release.
   Interface language setting. Speed-test exports stay in English. In the Lab,
   her "New thread" and "Display & context" read "New Lab thread" and "Lab
   settings".
+- **Fresh devices:** tested with Ellivien's portal v0.1.3, whose fresh device
+  restores every chat from the cloud by itself. If the newest chat restored
+  is a Lab chat, a device that has never used the Lab opens on the main
+  chats instead.
 - Guides: `INSTALL-WITH-AI.md`, the portal integration guide, the local-model
   guide and `.env.example`.

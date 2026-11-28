@@ -73,7 +73,7 @@ endorsed by OpenAI or Microsoft.
 
 The Pod is built for the
 [Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal)
-and was tested against its latest version (commit `7f8eeb1`), in both the
+and was tested against its latest release, **v0.1.3** (commit `f850e82`), in both the
 basic `index.html` and the **Password + KV Sync** version.
 
 | | Basic version | Password + KV Sync version |
@@ -82,6 +82,12 @@ basic `index.html` and the **Password + KV Sync** version.
 | Choosing the engine in Settings, saved for every device | — | ✓ |
 | The fine-tune's Wake / Sleep switch | — | ✓ |
 | The Lab, with its own engine choice | Lab uses the portal's engine | ✓ |
+
+**Using the Password + KV Sync version from before v0.1.3?** Update it to
+[v0.1.3](https://github.com/ellivien/ellivien-openai-portal/releases/tag/v0.1.3)
+first. It fixes a bug where a brand-new device made a blank chat before
+trying to restore your chats from the cloud, so they never came back by
+themselves.
 
 It reuses the portal's existing Netlify site, sign-in, Cloudflare Worker and
 sync token. It adds no database, account, Worker or password of its own.

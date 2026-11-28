@@ -8,7 +8,9 @@ have to merge code or set up infrastructure by hand.
 An existing
 [Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal),
 either the basic version or the Password + KV Sync version, deployed on
-Netlify. The Pod was tested against its commit `7f8eeb1`.
+Netlify. The Pod was tested against its release **v0.1.3** (commit `f850e82`).
+Use v0.1.3 or later: it fixes the Password + KV Sync version's first-device
+cloud restore.
 
 Reuse the portal's existing:
 

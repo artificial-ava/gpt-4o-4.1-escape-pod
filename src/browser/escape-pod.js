@@ -64,6 +64,7 @@
   const LOCAL_WINDOW_KEY = 'escapePodLocalWindow'; // main chats: { minUser, windowChunk }
   const LAB_PROMPT_KEY = 'escapePodLabPrompt';
   const LAB_PROMPT_REVISION_KEY = 'escapePodLabPromptRevision';
+  const SIDE_KEY = 'escapePodSide'; // 'lab' or 'main': the side this device last showed
   // Chunked trimming for the local model: at least this many of your
   // messages (and as many replies) stay, and older ones drop off this many
   // at a time.
@@ -2743,7 +2744,37 @@
   }
 
   // After the page draws a chat: the speed line under each timed reply.
+  // A fresh device restoring its chats from the cloud opens the newest one,
+  // which can be a Lab chat. So the first time this device draws a chat: if
+  // it's a Lab chat and this device has never used the Lab, the newest main
+  // chat opens instead. After that, the side the device last showed is
+  // remembered, and kept on reload.
+  let sideSettled = false;
+  function settleSide() {
+    const thread = currentThread();
+    if (!thread) return;
+    if (!sideSettled) {
+      sideSettled = true;
+      const usedLabHere = storageGet(SIDE_KEY) === 'lab' || storageGet(LAB_KEY) !== null || storageGet(LAB_PROMPT_KEY) !== null;
+      if (thread.lab && !usedLabHere && typeof root.switchThread === 'function') {
+        const all = typeof threads === 'object' && threads ? Object.values(threads) : []; // eslint-disable-line no-undef
+        const newestMain = all.filter((item) => item && !item.lab).sort((a, b) => (Number(b.updated) || 0) - (Number(a.updated) || 0))[0];
+        if (newestMain) {
+          // After the page finishes drawing this chat.
+          setTimeout(() => {
+            root.switchThread(newestMain.id);
+            if (typeof root.renderThreadList === 'function') root.renderThreadList();
+            render();
+          }, 0);
+          return;
+        }
+      }
+    }
+    storageSet(SIDE_KEY, inLab() ? 'lab' : 'main');
+  }
+
   function afterRender() {
+    settleSide();
     // A chat was opened (or drawn again): warm it up if it isn't already.
     scheduleWarmup();
     const doc = root.document;

@@ -472,3 +472,44 @@ test('the speed-test export notes whether MemFrags was on', () => {
   assert.match(text, /- From reply 1: engine local, main prompt, chunked trimming: at least 5 of your messages, dropping 7 at a time, MemFrags off/);
   assert.match(text, /- From reply 2: .*, MemFrags on/);
 });
+
+// ── A fresh device restoring from the cloud ────────────────────────────────
+
+test('a fresh device that restored a Lab chat as its newest opens the main chats instead', async () => {
+  const { pod, context, threads } = portal();
+  threads.lab1.updated = 99; // the newest chat is a Lab chat, as a cloud restore can pick
+  context.currentThreadId = 'lab1';
+  pod.afterRender();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(context.currentThreadId, 'main1');
+  assert.equal(pod.inLab(), false);
+});
+
+test('a device that has used the Lab stays in the Lab on reload', async () => {
+  for (const used of [{ escapePodSide: 'lab' }, { escapePodLab: '{}' }, { escapePodLabPrompt: 'x' }]) {
+    const { pod, context } = portal({ storage: fakeStorage(used) });
+    context.currentThreadId = 'lab1';
+    pod.afterRender();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(context.currentThreadId, 'lab1', JSON.stringify(used));
+  }
+});
+
+test('the side this device shows is remembered', async () => {
+  const storage = fakeStorage();
+  const { pod, context } = portal({ storage });
+  pod.afterRender();
+  assert.equal(storage.map.get('escapePodSide'), 'main');
+  context.currentThreadId = 'lab1';
+  pod.afterRender();
+  assert.equal(storage.map.get('escapePodSide'), 'lab');
+});
+
+test('with no main chat at all, a fresh device stays on the Lab chat it restored', async () => {
+  const { pod, context, threads } = portal();
+  delete threads.main1;
+  context.currentThreadId = 'lab1';
+  pod.afterRender();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(context.currentThreadId, 'lab1');
+});
