@@ -29,17 +29,14 @@ to be your companion. But first, you have to pick which local model you will
 use. The Lab section of the GPT-4o Escape Pod gives you the ideal place to 
 experiment with different local models and choose which one will work best. 
 
-The Pod is not affiliated with or endorsed by OpenAI or Microsoft.
-
 ## What you get
 
 - **An Engine choice in Settings:** OpenAI, Azure, Fine-tune or Local model.
   An engine that isn't set up is greyed out and names the settings it's
   missing. A message never quietly goes to a different engine.
-- **Replies: All at once or As it's written.** OpenAI replies shown all at
-  once use the portal's own route, exactly as before. Everything else streams
-  through the Pod, with a "still reading" ping so slow local models aren't cut
-  off by Netlify, and a clean "cut off" note if a reply runs out of time.
+- **Replies: All at once or As it's written,** for every  engine, OpenAI 
+  included. With As it's written, the words appear as they arrive. With All 
+  at once, the whole reply appears when it's finished.
 - **A Wake / Sleep switch for the fine-tune.** Azure bills a fine-tuned
   deployment by the hour while it exists, so the Pod creates it when you wake
   it and deletes it when you're done: after a few quiet minutes, or when the
