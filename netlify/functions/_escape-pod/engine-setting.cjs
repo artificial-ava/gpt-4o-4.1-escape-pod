@@ -33,7 +33,8 @@ async function readEngineSetting(env = process.env, deps = {}) {
       engine: fallback,
       source: 'setting',
       canSwitch: false,
-      warning: 'CLOUDFLARE_SYNC_WORKER_URL and CLOUDFLARE_SYNC_TOKEN are needed to save an engine choice'
+      warning: 'CLOUDFLARE_SYNC_WORKER_URL and CLOUDFLARE_SYNC_TOKEN are needed to save an engine choice',
+      warningCode: 'store_not_configured'
     };
   }
   try {
@@ -47,8 +48,9 @@ async function readEngineSetting(env = process.env, deps = {}) {
   } catch (error) {
     console.warn(`[escape-pod] saved engine choice unavailable: ${error.message}`);
     const warning = 'The saved engine choice could not be read';
-    if (lastKnown) return { ...lastKnown, source: 'last-known', canSwitch: true, warning };
-    return { engine: fallback, source: 'setting', canSwitch: true, warning };
+    const warningCode = 'saved_choice_unreadable';
+    if (lastKnown) return { ...lastKnown, source: 'last-known', canSwitch: true, warning, warningCode };
+    return { engine: fallback, source: 'setting', canSwitch: true, warning, warningCode };
   }
 }
 

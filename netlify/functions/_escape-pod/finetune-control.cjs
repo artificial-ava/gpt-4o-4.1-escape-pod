@@ -43,12 +43,15 @@ const SEEN_RECENTLY_MS = 45 * 1000;
 const WATCH_LIMIT_MS = 12 * MINUTE;
 const WATCH_INTERVAL_MS = 15 * 1000;
 
+// `params` carries a message's details, so the page can show it in the
+// portal's chosen language.
 class FinetuneControlError extends Error {
-  constructor(code, message, statusCode = 500) {
+  constructor(code, message, statusCode = 500, params = null) {
     super(message);
     this.name = 'FinetuneControlError';
     this.code = code;
     this.statusCode = statusCode;
+    this.params = params;
   }
 }
 
@@ -148,7 +151,8 @@ async function azureToken(config, fetcher) {
     throw new FinetuneControlError(
       'finetune_azure_signin_failed',
       `Azure sign-in for the fine-tune switch failed (${response.status}${data.error ? `: ${data.error}` : ''}). Check the FINETUNE_TENANT_ID, _CLIENT_ID and _CLIENT_SECRET settings.`,
-      502
+      502,
+      { status: response.status }
     );
   }
   return data.access_token;
@@ -177,7 +181,8 @@ async function readDeployment(config, deps) {
     throw new FinetuneControlError(
       'finetune_azure_error',
       `Azure couldn't report the fine-tune's status (${res.status}${res.data?.error?.code ? `: ${res.data.error.code}` : ''}).`,
-      502
+      502,
+      { status: res.status }
     );
   }
   return { provisioningState: String(res.data?.properties?.provisioningState || 'Unknown') };
@@ -198,7 +203,10 @@ async function createDeployment(config, deps) {
       notFound && config.accountFromEndpoint
         ? ` The Pod read the resource name "${config.account}" from AZURE_FINETUNE_ENDPOINT; if your fine-tune's Azure resource is named differently, set FINETUNE_ACCOUNT to its name.`
         : '';
-    throw new FinetuneControlError('finetune_wake_failed', `Azure couldn't wake the fine-tune: ${String(detail).replace(/\.?$/, '.')}${hint}`, 502);
+    throw new FinetuneControlError('finetune_wake_failed', `Azure couldn't wake the fine-tune: ${String(detail).replace(/\.?$/, '.')}${hint}`, 502, {
+      detail: String(detail),
+      ...(hint ? { account: config.account } : {})
+    });
   }
 }
 
@@ -208,7 +216,8 @@ async function deleteDeployment(config, deps) {
     throw new FinetuneControlError(
       'finetune_sleep_failed',
       `Azure couldn't put the fine-tune to sleep (${res.status}). It may still be billing; try again.`,
-      502
+      502,
+      { status: res.status }
     );
   }
 }
@@ -307,7 +316,8 @@ function requireConfigured(config) {
     throw new FinetuneControlError(
       'finetune_switch_not_configured',
       `The fine-tune switch isn't set up yet (missing ${config.missing.join(', ')}).`,
-      503
+      503,
+      { missing: config.missing }
     );
   }
 }
@@ -373,7 +383,8 @@ async function wake(options = {}) {
     throw new FinetuneControlError(
       'finetune_no_minutes',
       `No fine-tune minutes left today. ${config.dailyMinutes} more arrive at midnight (${config.timeZone}).`,
-      409
+      409,
+      { dailyMinutes: config.dailyMinutes, timeZone: config.timeZone }
     );
   }
   // Count from the request, before Azure starts creating (and billing).

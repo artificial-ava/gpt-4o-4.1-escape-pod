@@ -79,7 +79,12 @@ ZIP.
   local model ("Gemma 4 26B-A4B #2"). Speed test mode times every reply, with
   the local model's own reading and writing numbers, and exports a chat's
   results as Markdown. "Check the local model" tests the whole path, step by
-  step.
+  step. While you're in the Lab, the sidebar says so: "New Lab thread" and
+  "Lab settings".
+- **Your portal's language.** Everything the Pod adds follows the Interface
+  language you chose in Ellivien's settings, in all 13 of its languages. The
+  translations were written by Claude; corrections from native speakers are
+  welcome. Speed-test exports stay in English, so results can be compared.
 
 ## Optional extras
 

@@ -46,17 +46,17 @@
     openai: '/.netlify/functions/openai-proxy'
   });
 
+  // Labels are keys into STRINGS (below), shown in the portal's language.
   const ENGINES = Object.freeze([
-    { id: 'openai', label: 'OpenAI' },
-    { id: 'azure', label: 'Azure' },
-    { id: 'finetune', label: 'Fine-tune' },
-    { id: 'local', label: 'Local model' }
+    { id: 'openai', label: 'engineOpenai', who: 'whoOpenai' },
+    { id: 'azure', label: 'engineAzure', who: 'whoAzure' },
+    { id: 'finetune', label: 'engineFinetune', who: 'whoFinetune' },
+    { id: 'local', label: 'engineLocal', who: 'whoLocal' }
   ]);
-  const ENGINE_LABELS = Object.freeze({ openai: 'OpenAI', azure: 'Azure', finetune: 'The fine-tune', local: 'The local model' });
 
   const STYLES = Object.freeze([
-    { id: 'all-at-once', label: 'All at once' },
-    { id: 'as-written', label: "As it's written" }
+    { id: 'all-at-once', label: 'styleAll' },
+    { id: 'as-written', label: 'styleWritten' }
   ]);
   const STYLE_KEY = 'escapePodReplyStyle';
   const ENGINE_CACHE_KEY = 'escapePodEngine';
@@ -71,11 +71,1756 @@
   const WINDOW_CHUNKS = Object.freeze([5, 7, 10]);
   const WINDOW_DEFAULTS = Object.freeze({ minUser: 5, windowChunk: 7 });
   const LAB_DEFAULTS = Object.freeze({ engine: 'local', speedTest: true, memfrags: true, replyStyle: 'as-written', ...WINDOW_DEFAULTS });
-  const SPEED_LOCK_REASON = 'Speed test mode is on, so replies stream.';
+  // Ellivien's "Interface language" choice (her accessibility settings).
+  const LANGUAGE_KEY = 'ellivien-ui-language';
 
   const SECOND = 1000;
   const MINUTE = 60 * SECOND;
   const ENGINE_FRESH_MS = 30 * SECOND;
+
+  // ── The portal's language ────────────────────────────────────────────────
+
+  // The Pod's own words in each of the portal's languages (the same 13 as
+  // Ellivien's Interface language menu). Written by Claude; corrections
+  // from native speakers are welcome. {name} marks a value filled in.
+  const STRINGS = Object.freeze({
+    en: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "Fine-tune",
+      engineLocal: "Local model",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "The fine-tune",
+      whoLocal: "The local model",
+      whoEngine: "The engine",
+      styleAll: "All at once",
+      styleWritten: "As it's written",
+      minutes: "{n} min",
+      speedLock: "Speed test mode is on, so replies stream.",
+      errNoServer: "The portal couldn't reach its server. Check your connection and try again.",
+      errGeneric: "Sorry, something went wrong. Check the console for details.",
+      errSignedOut: "You've been signed out. Reload the page and enter the portal password again.",
+      errCutOff: "The reply was cut off before any words arrived. Please try again.",
+      errEmpty: "{who} sent back an empty reply. Please try again.",
+      errBusy: "{who} is busy right now. Wait a moment and try again.",
+      errProvider: "{who} couldn't answer: {detail}",
+      errHttp: "Something went wrong (HTTP {status}). Try again in a moment.",
+      errUnreachable: "{who} couldn't be reached. Try again in a moment.",
+      errTimeout: "The reply took longer than Netlify's 60-second limit, so it was stopped. Please try again.",
+      errFinetuneAsleep: "The fine-tune is asleep. Tap Wake above the message box, then send again.",
+      errFinetuneWaking: "The fine-tune is still waking up (it takes a few minutes). Try again in a moment.",
+      errLocalUnreachable: "The local model isn't answering right now. The computer running it may be asleep, or its model server may be off. Wake it and try again, or choose another engine.",
+      errNotConfigured: "{who} is chosen, but it isn't set up yet (missing {missing}). Add those settings in Netlify, or choose another engine.",
+      errLocalDisabled: "The local model is chosen, but it is turned off (LOCAL_MODEL_ENABLED). Turn it on, or choose another engine.",
+      errLabEngineUnknown: "The Lab couldn't check which engine to use. Try again in a moment.",
+      errEngineNeedsPassword: "Switching engines in Settings needs the Password + KV version of the portal. In the basic version, set ESCAPE_POD_ENGINE in Netlify.",
+      errEngineStore: "Saving an engine choice needs CLOUDFLARE_SYNC_WORKER_URL and CLOUDFLARE_SYNC_TOKEN in Netlify.",
+      errEngineSave: "The engine choice couldn't be saved. Nothing was changed.",
+      errLocalCheck: "Couldn't check the local model.",
+      errFtNeedsPassword: "The fine-tune switch needs the Password + KV version of the portal, so only you can wake it.",
+      errFtNotConfigured: "The fine-tune switch isn't set up yet (missing {missing}).",
+      errFtNoMinutes: "No fine-tune minutes left today. {n} more arrive at midnight ({tz}).",
+      errFtWake: "Azure couldn't wake the fine-tune: {detail}",
+      errFtWakeHint: "The Pod read the resource name \"{account}\" from AZURE_FINETUNE_ENDPOINT. If your fine-tune's Azure resource is named differently, set FINETUNE_ACCOUNT to its name.",
+      errFtSleep: "Azure couldn't put the fine-tune to sleep ({status}). It may still be billing; try again.",
+      errFtStatus: "Azure couldn't report the fine-tune's status ({status}).",
+      errFtSignin: "Azure sign-in for the fine-tune switch failed ({status}). Check the FINETUNE_TENANT_ID, _CLIENT_ID and _CLIENT_SECRET settings.",
+      errFtSwitch: "The fine-tune switch couldn't reach its saved state. Try again in a moment.",
+      nothingChanged: "Nothing changed. {error}",
+      noteStopped: "This reply stopped partway. {error}",
+      noteCutOff: "This reply was cut off before it finished. The words above are kept.",
+      speedFirst: "First word {s}",
+      speedNoFirst: "No first word",
+      speedDone: "done {s}",
+      speedStoppedAfter: "stopped after {s}",
+      speedCutAfter: "cut off after {s}",
+      speedDropped: "older messages dropped",
+      speedLocal: "Local model: {parts}",
+      speedRead: "read {s} ({fresh} new, {cached} cached)",
+      speedWrote: "wrote {s} ({n} tokens)",
+      speedWroteRate: "wrote {s} ({n} tokens, {rate}/s)",
+      headingEngine: "Engine",
+      headingReplies: "Replies",
+      headingLabEngine: "Lab engine",
+      headingSpeed: "Speed test mode",
+      headingLabPrompt: "Lab prompt",
+      headingLocal: "Local model",
+      headingChatWindow: "Chat window",
+      headingChatWindowLocal: "Chat window (local model)",
+      windowKeep: "At least this many of your messages stay",
+      windowDrop: "Older messages drop off this many at a time",
+      windowHelp: "The start of the chat stays the same between drops, so the local model reuses what it already read. Takes the place of Context window while the local model answers.",
+      windowOther: "With this engine, the Lab uses the Context window setting below, like your main chats.",
+      off: "Off",
+      on: "On",
+      editLabPrompt: "Edit the Lab prompt",
+      checkLocal: "Check the local model",
+      checking: "Checking…",
+      exportSpeed: "Export this chat's speed tests",
+      goToLab: "Go to the Lab",
+      backToMain: "Back to main chats",
+      labBadge: "Lab",
+      newLabThread: "New Lab thread",
+      labSettings: "Lab settings",
+      notSetUpTitle: "Not set up on this portal yet",
+      checkingEngines: "Checking which engines are set up…",
+      saving: "Saving…",
+      labNoSwitch: "The Lab uses the portal's engine here. Its own engine choice needs the Password + KV version of the portal.",
+      mainNoSwitch: "Set by ESCAPE_POD_ENGINE. Switching here needs the Password + KV version of the portal.",
+      labChoice: "The Lab's choice, saved on this device. Your main chats keep theirs.",
+      mainChoice: "Your choice is saved for every device.",
+      warnStore: "CLOUDFLARE_SYNC_WORKER_URL and CLOUDFLARE_SYNC_TOKEN are needed to save an engine choice.",
+      warnUnreadable: "The saved engine choice couldn't be read.",
+      missingSome: "{name}: not set up yet (missing {missing})",
+      missingNone: "{name}: not set up yet",
+      missingOff: "{name}: turned off (LOCAL_MODEL_ENABLED)",
+      speedNote: "Each reply shows how long it took, saved with the reply.",
+      memfragsOffNote: "Lab replies are sent without MemFrags. Your main chats still use them.",
+      promptRevision: "Lab prompt, revision {n}.",
+      promptUsingMain: "Using your main companion prompt until you write a Lab prompt.",
+      editorIntro: "Used for chats in the Lab instead of your companion prompt, so you can try changes without touching your main chats. It starts as a copy of your companion prompt. Saved in this browser; each save gets a new revision number, recorded with every Lab reply.",
+      editorPlaceholder: "Write or paste the Lab prompt here…",
+      editorCopy: "A copy of your companion prompt. Not saved as a Lab prompt yet.",
+      saveLabPrompt: "Save Lab prompt",
+      resetPrompt: "Reset to main prompt",
+      confirmReset: "Confirm reset",
+      cancel: "Cancel",
+      resetDone: "Reset to your companion prompt · revision {n}.",
+      resetEmpty: "Your companion prompt is empty, so there was nothing to copy.",
+      pillAsleep: "The fine-tune is asleep",
+      pillAsleepNone: "The fine-tune is asleep · no minutes left today",
+      pillWake: "Wake ({min})",
+      pillWaking: "Waking…",
+      pillWakingText: "Waking the fine-tune… this takes a few minutes",
+      pillAwake: "The fine-tune is awake · {min} left",
+      pillAwakeWarn: "The fine-tune is awake · only {min} left",
+      pillSleep: "Sleep",
+      pillSleeping: "Sleeping…",
+      stepAddress: "The address",
+      stepKey: "The key check",
+      stepServer: "The model server",
+      stepCheck: "Check",
+      chk_not_checked: "Not checked: an earlier step failed.",
+      chk_local_off: "The local model is turned off (LOCAL_MODEL_ENABLED).",
+      chk_settings_missing: "The local model settings are missing in Netlify ({missing}).",
+      chk_no_answer: "No answer from {host}. The computer running the model may be asleep or offline, or its tunnel (such as Tailscale Funnel) may be off.",
+      chk_answered: "{host} answered.",
+      chk_key_refused: "The portal's key was refused. Check that LOCAL_MODEL_API_KEY in Netlify matches the key your proxy or model server expects.",
+      chk_key_accepted: "The key was accepted.",
+      chk_loading: "Running, but still loading the model. Try again in a minute.",
+      chk_tunnel_open: "Something answered at the address, so the tunnel is open.",
+      chk_nothing_behind: "Nothing answered behind it. Check that your proxy (such as Caddy) and the model server (such as llama.cpp) are both running.",
+      chk_ready: "Ready. Loaded: {models}.",
+      chk_ready_no_name: "Ready (no model name reported).",
+      chk_unclear: "Unclear.",
+      chk_unexpected: "Unexpected answer (status {status}{error})."
+    }),
+    es: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "Fine-tune",
+      engineLocal: "Modelo local",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "El fine-tune",
+      whoLocal: "El modelo local",
+      whoEngine: "El motor",
+      styleAll: "Todo de una vez",
+      styleWritten: "Mientras se escribe",
+      minutes: "{n} min",
+      speedLock: "El modo de prueba de velocidad está activado, así que las respuestas se muestran mientras se escriben.",
+      errNoServer: "El portal no pudo conectar con su servidor. Revisa tu conexión e inténtalo de nuevo.",
+      errGeneric: "Lo siento, algo salió mal. Revisa la consola para ver los detalles.",
+      errSignedOut: "Se cerró tu sesión. Recarga la página y vuelve a escribir la contraseña del portal.",
+      errCutOff: "La respuesta se cortó antes de que llegara ninguna palabra. Inténtalo de nuevo.",
+      errEmpty: "{who} devolvió una respuesta vacía. Inténtalo de nuevo.",
+      errBusy: "{who} está ocupado ahora mismo. Espera un momento e inténtalo de nuevo.",
+      errProvider: "{who} no pudo responder: {detail}",
+      errHttp: "Algo salió mal (HTTP {status}). Inténtalo de nuevo en un momento.",
+      errUnreachable: "No se pudo conectar con {who}. Inténtalo de nuevo en un momento.",
+      errTimeout: "La respuesta tardó más que el límite de 60 segundos de Netlify, así que se detuvo. Inténtalo de nuevo.",
+      errFinetuneAsleep: "El fine-tune está dormido. Toca Despertar encima del cuadro de mensaje y vuelve a enviar.",
+      errFinetuneWaking: "El fine-tune todavía se está despertando (tarda unos minutos). Inténtalo de nuevo en un momento.",
+      errLocalUnreachable: "El modelo local no responde ahora mismo. Puede que el ordenador donde se ejecuta esté en reposo o que su servidor del modelo esté apagado. Despiértalo e inténtalo de nuevo, o elige otro motor.",
+      errNotConfigured: "{who} está elegido, pero aún no está configurado (falta {missing}). Añade esos ajustes en Netlify o elige otro motor.",
+      errLocalDisabled: "El modelo local está elegido, pero está desactivado (LOCAL_MODEL_ENABLED). Actívalo o elige otro motor.",
+      errLabEngineUnknown: "El Laboratorio no pudo comprobar qué motor usar. Inténtalo de nuevo en un momento.",
+      errEngineNeedsPassword: "Cambiar de motor en los ajustes requiere la versión Password + KV del portal. En la versión básica, configura ESCAPE_POD_ENGINE en Netlify.",
+      errEngineStore: "Guardar la elección de motor requiere CLOUDFLARE_SYNC_WORKER_URL y CLOUDFLARE_SYNC_TOKEN en Netlify.",
+      errEngineSave: "No se pudo guardar la elección de motor. No se cambió nada.",
+      errLocalCheck: "No se pudo comprobar el modelo local.",
+      errFtNeedsPassword: "El interruptor del fine-tune requiere la versión Password + KV del portal, para que solo tú puedas despertarlo.",
+      errFtNotConfigured: "El interruptor del fine-tune aún no está configurado (falta {missing}).",
+      errFtNoMinutes: "No quedan minutos del fine-tune hoy. Llegan {n} más a medianoche ({tz}).",
+      errFtWake: "Azure no pudo despertar el fine-tune: {detail}",
+      errFtWakeHint: "El Pod leyó el nombre de recurso \"{account}\" de AZURE_FINETUNE_ENDPOINT. Si el recurso de Azure de tu fine-tune tiene otro nombre, pon ese nombre en FINETUNE_ACCOUNT.",
+      errFtSleep: "Azure no pudo dormir el fine-tune ({status}). Puede que siga facturando; inténtalo de nuevo.",
+      errFtStatus: "Azure no pudo informar del estado del fine-tune ({status}).",
+      errFtSignin: "Falló el inicio de sesión en Azure del interruptor del fine-tune ({status}). Revisa los ajustes FINETUNE_TENANT_ID, _CLIENT_ID y _CLIENT_SECRET.",
+      errFtSwitch: "El interruptor del fine-tune no pudo leer su estado guardado. Inténtalo de nuevo en un momento.",
+      nothingChanged: "No se cambió nada. {error}",
+      noteStopped: "Esta respuesta se detuvo a medias. {error}",
+      noteCutOff: "Esta respuesta se cortó antes de terminar. Las palabras de arriba se conservan.",
+      speedFirst: "Primera palabra {s}",
+      speedNoFirst: "Sin primera palabra",
+      speedDone: "terminada {s}",
+      speedStoppedAfter: "detenida tras {s}",
+      speedCutAfter: "cortada tras {s}",
+      speedDropped: "mensajes antiguos quitados",
+      speedLocal: "Modelo local: {parts}",
+      speedRead: "leyó {s} ({fresh} nuevos, {cached} en caché)",
+      speedWrote: "escribió {s} ({n} tokens)",
+      speedWroteRate: "escribió {s} ({n} tokens, {rate}/s)",
+      headingEngine: "Motor",
+      headingReplies: "Respuestas",
+      headingLabEngine: "Motor del Laboratorio",
+      headingSpeed: "Modo de prueba de velocidad",
+      headingLabPrompt: "Prompt del Laboratorio",
+      headingLocal: "Modelo local",
+      headingChatWindow: "Ventana del chat",
+      headingChatWindowLocal: "Ventana del chat (modelo local)",
+      windowKeep: "Se quedan al menos estos mensajes tuyos",
+      windowDrop: "Los mensajes antiguos se quitan de tantos en tantos",
+      windowHelp: "El inicio del chat no cambia entre una tanda y otra, así que el modelo local reutiliza lo que ya leyó. Sustituye a Ventana de contexto mientras responde el modelo local.",
+      windowOther: "Con este motor, el Laboratorio usa el ajuste Ventana de contexto de abajo, como tus chats principales.",
+      off: "Desactivado",
+      on: "Activado",
+      editLabPrompt: "Editar el prompt del Laboratorio",
+      checkLocal: "Comprobar el modelo local",
+      checking: "Comprobando…",
+      exportSpeed: "Exportar las pruebas de velocidad de este chat",
+      goToLab: "Ir al Laboratorio",
+      backToMain: "Volver a los chats principales",
+      labBadge: "Lab",
+      newLabThread: "Nueva conversación del Laboratorio",
+      labSettings: "Ajustes del Laboratorio",
+      notSetUpTitle: "Aún no está configurado en este portal",
+      checkingEngines: "Comprobando qué motores están configurados…",
+      saving: "Guardando…",
+      labNoSwitch: "Aquí el Laboratorio usa el motor del portal. Tener su propio motor requiere la versión Password + KV del portal.",
+      mainNoSwitch: "Lo define ESCAPE_POD_ENGINE. Cambiarlo aquí requiere la versión Password + KV del portal.",
+      labChoice: "La elección del Laboratorio, guardada en este dispositivo. Tus chats principales mantienen la suya.",
+      mainChoice: "Tu elección se guarda para todos los dispositivos.",
+      warnStore: "Se necesitan CLOUDFLARE_SYNC_WORKER_URL y CLOUDFLARE_SYNC_TOKEN para guardar la elección de motor.",
+      warnUnreadable: "No se pudo leer la elección de motor guardada.",
+      missingSome: "{name}: aún no está configurado (falta {missing})",
+      missingNone: "{name}: aún no está configurado",
+      missingOff: "{name}: desactivado (LOCAL_MODEL_ENABLED)",
+      speedNote: "Cada respuesta muestra cuánto tardó, guardado con la respuesta.",
+      memfragsOffNote: "Las respuestas del Laboratorio se envían sin MemFrags. Tus chats principales los siguen usando.",
+      promptRevision: "Prompt del Laboratorio, revisión {n}.",
+      promptUsingMain: "Se usa tu prompt de compañía principal hasta que escribas un prompt del Laboratorio.",
+      editorIntro: "Se usa en los chats del Laboratorio en lugar de tu prompt de compañía, para que pruebes cambios sin tocar tus chats principales. Empieza como una copia de tu prompt de compañía. Se guarda en este navegador; cada vez que guardas recibe un nuevo número de revisión, que se anota con cada respuesta del Laboratorio.",
+      editorPlaceholder: "Escribe o pega aquí el prompt del Laboratorio…",
+      editorCopy: "Una copia de tu prompt de compañía. Aún no se ha guardado como prompt del Laboratorio.",
+      saveLabPrompt: "Guardar prompt del Laboratorio",
+      resetPrompt: "Restablecer al prompt principal",
+      confirmReset: "Confirmar",
+      cancel: "Cancelar",
+      resetDone: "Restablecido a tu prompt de compañía · revisión {n}.",
+      resetEmpty: "Tu prompt de compañía está vacío, así que no había nada que copiar.",
+      pillAsleep: "El fine-tune está dormido",
+      pillAsleepNone: "El fine-tune está dormido · no quedan minutos hoy",
+      pillWake: "Despertar ({min})",
+      pillWaking: "Despertando…",
+      pillWakingText: "Despertando el fine-tune… tarda unos minutos",
+      pillAwake: "El fine-tune está despierto · quedan {min}",
+      pillAwakeWarn: "El fine-tune está despierto · solo quedan {min}",
+      pillSleep: "Dormir",
+      pillSleeping: "Durmiendo…",
+      stepAddress: "La dirección",
+      stepKey: "La clave",
+      stepServer: "El servidor del modelo",
+      stepCheck: "Comprobación",
+      chk_not_checked: "Sin comprobar: falló un paso anterior.",
+      chk_local_off: "El modelo local está desactivado (LOCAL_MODEL_ENABLED).",
+      chk_settings_missing: "Faltan los ajustes del modelo local en Netlify ({missing}).",
+      chk_no_answer: "{host} no responde. Puede que el ordenador del modelo esté en reposo o sin conexión, o que su túnel (como Tailscale Funnel) esté apagado.",
+      chk_answered: "{host} respondió.",
+      chk_key_refused: "Se rechazó la clave del portal. Comprueba que LOCAL_MODEL_API_KEY en Netlify coincide con la clave que espera tu proxy o servidor del modelo.",
+      chk_key_accepted: "Se aceptó la clave.",
+      chk_loading: "Funciona, pero aún está cargando el modelo. Inténtalo de nuevo en un minuto.",
+      chk_tunnel_open: "Algo respondió en la dirección, así que el túnel está abierto.",
+      chk_nothing_behind: "Nada respondió detrás. Comprueba que tu proxy (como Caddy) y el servidor del modelo (como llama.cpp) estén funcionando.",
+      chk_ready: "Listo. Cargado: {models}.",
+      chk_ready_no_name: "Listo (no indicó el nombre del modelo).",
+      chk_unclear: "No está claro.",
+      chk_unexpected: "Respuesta inesperada (estado {status}{error})."
+    }),
+    fr: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "Fine-tune",
+      engineLocal: "Modèle local",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "Le fine-tune",
+      whoLocal: "Le modèle local",
+      whoEngine: "Le moteur",
+      styleAll: "D’un seul coup",
+      styleWritten: "Au fil de l’écriture",
+      minutes: "{n} min",
+      speedLock: "Le mode test de vitesse est activé, donc les réponses s’affichent au fil de l’écriture.",
+      errNoServer: "Le portail n’a pas pu joindre son serveur. Vérifiez votre connexion et réessayez.",
+      errGeneric: "Désolé, un problème est survenu. Consultez la console pour plus de détails.",
+      errSignedOut: "Vous avez été déconnecté. Rechargez la page et saisissez à nouveau le mot de passe du portail.",
+      errCutOff: "La réponse a été coupée avant l’arrivée du moindre mot. Veuillez réessayer.",
+      errEmpty: "{who} a renvoyé une réponse vide. Veuillez réessayer.",
+      errBusy: "{who} est occupé pour le moment. Patientez un instant et réessayez.",
+      errProvider: "{who} n’a pas pu répondre : {detail}",
+      errHttp: "Un problème est survenu (HTTP {status}). Réessayez dans un instant.",
+      errUnreachable: "Impossible de joindre {who}. Réessayez dans un instant.",
+      errTimeout: "La réponse a dépassé la limite de 60 secondes de Netlify, elle a donc été arrêtée. Veuillez réessayer.",
+      errFinetuneAsleep: "Le fine-tune est endormi. Touchez Réveiller au-dessus de la zone de message, puis renvoyez.",
+      errFinetuneWaking: "Le fine-tune est encore en train de se réveiller (cela prend quelques minutes). Réessayez dans un instant.",
+      errLocalUnreachable: "Le modèle local ne répond pas pour le moment. L’ordinateur qui l’exécute est peut-être en veille, ou son serveur de modèle est éteint. Réveillez-le et réessayez, ou choisissez un autre moteur.",
+      errNotConfigured: "{who} est choisi, mais n’est pas encore configuré (il manque {missing}). Ajoutez ces réglages dans Netlify, ou choisissez un autre moteur.",
+      errLocalDisabled: "Le modèle local est choisi, mais il est désactivé (LOCAL_MODEL_ENABLED). Activez-le, ou choisissez un autre moteur.",
+      errLabEngineUnknown: "Le Labo n’a pas pu vérifier quel moteur utiliser. Réessayez dans un instant.",
+      errEngineNeedsPassword: "Changer de moteur dans les réglages nécessite la version Password + KV du portail. Dans la version de base, définissez ESCAPE_POD_ENGINE dans Netlify.",
+      errEngineStore: "Enregistrer un choix de moteur nécessite CLOUDFLARE_SYNC_WORKER_URL et CLOUDFLARE_SYNC_TOKEN dans Netlify.",
+      errEngineSave: "Le choix de moteur n’a pas pu être enregistré. Rien n’a changé.",
+      errLocalCheck: "Impossible de vérifier le modèle local.",
+      errFtNeedsPassword: "L’interrupteur du fine-tune nécessite la version Password + KV du portail, pour que vous seul puissiez le réveiller.",
+      errFtNotConfigured: "L’interrupteur du fine-tune n’est pas encore configuré (il manque {missing}).",
+      errFtNoMinutes: "Plus de minutes de fine-tune aujourd’hui. {n} de plus arrivent à minuit ({tz}).",
+      errFtWake: "Azure n’a pas pu réveiller le fine-tune : {detail}",
+      errFtWakeHint: "Le Pod a lu le nom de ressource « {account} » dans AZURE_FINETUNE_ENDPOINT. Si la ressource Azure de votre fine-tune porte un autre nom, indiquez ce nom dans FINETUNE_ACCOUNT.",
+      errFtSleep: "Azure n’a pas pu endormir le fine-tune ({status}). Il est peut-être encore facturé ; réessayez.",
+      errFtStatus: "Azure n’a pas pu indiquer l’état du fine-tune ({status}).",
+      errFtSignin: "La connexion à Azure de l’interrupteur du fine-tune a échoué ({status}). Vérifiez les réglages FINETUNE_TENANT_ID, _CLIENT_ID et _CLIENT_SECRET.",
+      errFtSwitch: "L’interrupteur du fine-tune n’a pas pu lire son état enregistré. Réessayez dans un instant.",
+      nothingChanged: "Rien n’a changé. {error}",
+      noteStopped: "Cette réponse s’est arrêtée en cours de route. {error}",
+      noteCutOff: "Cette réponse a été coupée avant la fin. Les mots ci-dessus sont conservés.",
+      speedFirst: "Premier mot {s}",
+      speedNoFirst: "Aucun premier mot",
+      speedDone: "terminé {s}",
+      speedStoppedAfter: "arrêté après {s}",
+      speedCutAfter: "coupé après {s}",
+      speedDropped: "anciens messages retirés",
+      speedLocal: "Modèle local : {parts}",
+      speedRead: "lecture {s} ({fresh} nouveaux, {cached} en cache)",
+      speedWrote: "écriture {s} ({n} tokens)",
+      speedWroteRate: "écriture {s} ({n} tokens, {rate}/s)",
+      headingEngine: "Moteur",
+      headingReplies: "Réponses",
+      headingLabEngine: "Moteur du Labo",
+      headingSpeed: "Mode test de vitesse",
+      headingLabPrompt: "Prompt du Labo",
+      headingLocal: "Modèle local",
+      headingChatWindow: "Fenêtre du chat",
+      headingChatWindowLocal: "Fenêtre du chat (modèle local)",
+      windowKeep: "Au moins ce nombre de vos messages reste",
+      windowDrop: "Les anciens messages partent par paquets de",
+      windowHelp: "Le début du chat reste identique entre deux retraits, donc le modèle local réutilise ce qu’il a déjà lu. Remplace Fenêtre de contexte pendant que le modèle local répond.",
+      windowOther: "Avec ce moteur, le Labo utilise le réglage Fenêtre de contexte ci-dessous, comme vos chats principaux.",
+      off: "Désactivé",
+      on: "Activé",
+      editLabPrompt: "Modifier le prompt du Labo",
+      checkLocal: "Vérifier le modèle local",
+      checking: "Vérification…",
+      exportSpeed: "Exporter les tests de vitesse de ce chat",
+      goToLab: "Aller au Labo",
+      backToMain: "Retour aux chats principaux",
+      labBadge: "Labo",
+      newLabThread: "Nouvelle conversation du Labo",
+      labSettings: "Réglages du Labo",
+      notSetUpTitle: "Pas encore configuré sur ce portail",
+      checkingEngines: "Vérification des moteurs configurés…",
+      saving: "Enregistrement…",
+      labNoSwitch: "Ici, le Labo utilise le moteur du portail. Avoir son propre moteur nécessite la version Password + KV du portail.",
+      mainNoSwitch: "Défini par ESCAPE_POD_ENGINE. Le changer ici nécessite la version Password + KV du portail.",
+      labChoice: "Le choix du Labo, enregistré sur cet appareil. Vos chats principaux gardent le leur.",
+      mainChoice: "Votre choix est enregistré pour tous les appareils.",
+      warnStore: "CLOUDFLARE_SYNC_WORKER_URL et CLOUDFLARE_SYNC_TOKEN sont nécessaires pour enregistrer un choix de moteur.",
+      warnUnreadable: "Le choix de moteur enregistré n’a pas pu être lu.",
+      missingSome: "{name} : pas encore configuré (il manque {missing})",
+      missingNone: "{name} : pas encore configuré",
+      missingOff: "{name} : désactivé (LOCAL_MODEL_ENABLED)",
+      speedNote: "Chaque réponse indique combien de temps elle a pris, enregistré avec la réponse.",
+      memfragsOffNote: "Les réponses du Labo sont envoyées sans MemFrags. Vos chats principaux les utilisent toujours.",
+      promptRevision: "Prompt du Labo, révision {n}.",
+      promptUsingMain: "Votre prompt de compagnon principal est utilisé tant que vous n’avez pas écrit de prompt du Labo.",
+      editorIntro: "Utilisé pour les chats du Labo à la place de votre prompt de compagnon, pour tester des changements sans toucher à vos chats principaux. Il commence comme une copie de votre prompt de compagnon. Enregistré dans ce navigateur ; chaque enregistrement reçoit un nouveau numéro de révision, noté avec chaque réponse du Labo.",
+      editorPlaceholder: "Écrivez ou collez le prompt du Labo ici…",
+      editorCopy: "Une copie de votre prompt de compagnon. Pas encore enregistrée comme prompt du Labo.",
+      saveLabPrompt: "Enregistrer le prompt du Labo",
+      resetPrompt: "Revenir au prompt principal",
+      confirmReset: "Confirmer",
+      cancel: "Annuler",
+      resetDone: "Revenu à votre prompt de compagnon · révision {n}.",
+      resetEmpty: "Votre prompt de compagnon est vide, il n’y avait donc rien à copier.",
+      pillAsleep: "Le fine-tune est endormi",
+      pillAsleepNone: "Le fine-tune est endormi · plus de minutes aujourd’hui",
+      pillWake: "Réveiller ({min})",
+      pillWaking: "Réveil…",
+      pillWakingText: "Réveil du fine-tune… cela prend quelques minutes",
+      pillAwake: "Le fine-tune est réveillé · {min} restantes",
+      pillAwakeWarn: "Le fine-tune est réveillé · plus que {min}",
+      pillSleep: "Endormir",
+      pillSleeping: "Mise en veille…",
+      stepAddress: "L’adresse",
+      stepKey: "La clé",
+      stepServer: "Le serveur du modèle",
+      stepCheck: "Vérification",
+      chk_not_checked: "Non vérifié : une étape précédente a échoué.",
+      chk_local_off: "Le modèle local est désactivé (LOCAL_MODEL_ENABLED).",
+      chk_settings_missing: "Les réglages du modèle local manquent dans Netlify ({missing}).",
+      chk_no_answer: "Aucune réponse de {host}. L’ordinateur du modèle est peut-être en veille ou hors ligne, ou son tunnel (comme Tailscale Funnel) est désactivé.",
+      chk_answered: "{host} a répondu.",
+      chk_key_refused: "La clé du portail a été refusée. Vérifiez que LOCAL_MODEL_API_KEY dans Netlify correspond à la clé attendue par votre proxy ou votre serveur de modèle.",
+      chk_key_accepted: "La clé a été acceptée.",
+      chk_loading: "En marche, mais le modèle est encore en cours de chargement. Réessayez dans une minute.",
+      chk_tunnel_open: "Quelque chose a répondu à l’adresse, donc le tunnel est ouvert.",
+      chk_nothing_behind: "Rien n’a répondu derrière. Vérifiez que votre proxy (comme Caddy) et le serveur du modèle (comme llama.cpp) tournent tous les deux.",
+      chk_ready: "Prêt. Chargé : {models}.",
+      chk_ready_no_name: "Prêt (aucun nom de modèle indiqué).",
+      chk_unclear: "Pas clair.",
+      chk_unexpected: "Réponse inattendue (statut {status}{error})."
+    }),
+    pt: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "Fine-tune",
+      engineLocal: "Modelo local",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "O fine-tune",
+      whoLocal: "O modelo local",
+      whoEngine: "O motor",
+      styleAll: "Tudo de uma vez",
+      styleWritten: "À medida que é escrita",
+      minutes: "{n} min",
+      speedLock: "O modo de teste de velocidade está ativo, por isso as respostas aparecem à medida que são escritas.",
+      errNoServer: "O portal não conseguiu ligar-se ao servidor. Verifique a ligação e tente novamente.",
+      errGeneric: "Desculpe, algo correu mal. Veja a consola para mais detalhes.",
+      errSignedOut: "A sua sessão terminou. Recarregue a página e introduza novamente a palavra-passe do portal.",
+      errCutOff: "A resposta foi cortada antes de chegar qualquer palavra. Tente novamente.",
+      errEmpty: "{who} devolveu uma resposta vazia. Tente novamente.",
+      errBusy: "{who} está ocupado neste momento. Aguarde um pouco e tente novamente.",
+      errProvider: "{who} não conseguiu responder: {detail}",
+      errHttp: "Algo correu mal (HTTP {status}). Tente novamente daqui a pouco.",
+      errUnreachable: "Não foi possível contactar {who}. Tente novamente daqui a pouco.",
+      errTimeout: "A resposta demorou mais do que o limite de 60 segundos da Netlify, por isso foi parada. Tente novamente.",
+      errFinetuneAsleep: "O fine-tune está a dormir. Toque em Acordar por cima da caixa de mensagem e volte a enviar.",
+      errFinetuneWaking: "O fine-tune ainda está a acordar (demora alguns minutos). Tente novamente daqui a pouco.",
+      errLocalUnreachable: "O modelo local não está a responder neste momento. O computador que o executa pode estar em suspensão, ou o servidor do modelo pode estar desligado. Acorde-o e tente novamente, ou escolha outro motor.",
+      errNotConfigured: "{who} está escolhido, mas ainda não está configurado (falta {missing}). Adicione essas definições na Netlify ou escolha outro motor.",
+      errLocalDisabled: "O modelo local está escolhido, mas está desligado (LOCAL_MODEL_ENABLED). Ligue-o ou escolha outro motor.",
+      errLabEngineUnknown: "O Laboratório não conseguiu verificar que motor usar. Tente novamente daqui a pouco.",
+      errEngineNeedsPassword: "Mudar de motor nas definições requer a versão Password + KV do portal. Na versão básica, defina ESCAPE_POD_ENGINE na Netlify.",
+      errEngineStore: "Guardar a escolha de motor requer CLOUDFLARE_SYNC_WORKER_URL e CLOUDFLARE_SYNC_TOKEN na Netlify.",
+      errEngineSave: "Não foi possível guardar a escolha de motor. Nada foi alterado.",
+      errLocalCheck: "Não foi possível verificar o modelo local.",
+      errFtNeedsPassword: "O interruptor do fine-tune requer a versão Password + KV do portal, para que só quem tem a palavra-passe o possa acordar.",
+      errFtNotConfigured: "O interruptor do fine-tune ainda não está configurado (falta {missing}).",
+      errFtNoMinutes: "Não há mais minutos de fine-tune hoje. Chegam mais {n} à meia-noite ({tz}).",
+      errFtWake: "O Azure não conseguiu acordar o fine-tune: {detail}",
+      errFtWakeHint: "O Pod leu o nome de recurso \"{account}\" de AZURE_FINETUNE_ENDPOINT. Se o recurso do Azure do seu fine-tune tiver outro nome, defina esse nome em FINETUNE_ACCOUNT.",
+      errFtSleep: "O Azure não conseguiu adormecer o fine-tune ({status}). Pode continuar a ser cobrado; tente novamente.",
+      errFtStatus: "O Azure não conseguiu indicar o estado do fine-tune ({status}).",
+      errFtSignin: "O início de sessão no Azure do interruptor do fine-tune falhou ({status}). Verifique as definições FINETUNE_TENANT_ID, _CLIENT_ID e _CLIENT_SECRET.",
+      errFtSwitch: "O interruptor do fine-tune não conseguiu ler o estado guardado. Tente novamente daqui a pouco.",
+      nothingChanged: "Nada foi alterado. {error}",
+      noteStopped: "Esta resposta parou a meio. {error}",
+      noteCutOff: "Esta resposta foi cortada antes de terminar. As palavras acima foram mantidas.",
+      speedFirst: "Primeira palavra {s}",
+      speedNoFirst: "Sem primeira palavra",
+      speedDone: "concluída {s}",
+      speedStoppedAfter: "parou após {s}",
+      speedCutAfter: "cortada após {s}",
+      speedDropped: "mensagens antigas retiradas",
+      speedLocal: "Modelo local: {parts}",
+      speedRead: "leu {s} ({fresh} novos, {cached} em cache)",
+      speedWrote: "escreveu {s} ({n} tokens)",
+      speedWroteRate: "escreveu {s} ({n} tokens, {rate}/s)",
+      headingEngine: "Motor",
+      headingReplies: "Respostas",
+      headingLabEngine: "Motor do Laboratório",
+      headingSpeed: "Modo de teste de velocidade",
+      headingLabPrompt: "Prompt do Laboratório",
+      headingLocal: "Modelo local",
+      headingChatWindow: "Janela da conversa",
+      headingChatWindowLocal: "Janela da conversa (modelo local)",
+      windowKeep: "Ficam pelo menos estas mensagens suas",
+      windowDrop: "As mensagens antigas saem neste número de cada vez",
+      windowHelp: "O início da conversa mantém-se igual entre cada saída, por isso o modelo local reutiliza o que já leu. Substitui a Janela de contexto enquanto o modelo local responde.",
+      windowOther: "Com este motor, o Laboratório usa a definição Janela de contexto abaixo, tal como as suas conversas principais.",
+      off: "Desligado",
+      on: "Ligado",
+      editLabPrompt: "Editar o prompt do Laboratório",
+      checkLocal: "Verificar o modelo local",
+      checking: "A verificar…",
+      exportSpeed: "Exportar os testes de velocidade desta conversa",
+      goToLab: "Ir para o Laboratório",
+      backToMain: "Voltar às conversas principais",
+      labBadge: "Lab",
+      newLabThread: "Nova conversa do Laboratório",
+      labSettings: "Definições do Laboratório",
+      notSetUpTitle: "Ainda não está configurado neste portal",
+      checkingEngines: "A verificar que motores estão configurados…",
+      saving: "A guardar…",
+      labNoSwitch: "Aqui o Laboratório usa o motor do portal. Ter um motor próprio requer a versão Password + KV do portal.",
+      mainNoSwitch: "Definido por ESCAPE_POD_ENGINE. Mudar aqui requer a versão Password + KV do portal.",
+      labChoice: "A escolha do Laboratório, guardada neste dispositivo. As suas conversas principais mantêm a delas.",
+      mainChoice: "A sua escolha fica guardada para todos os dispositivos.",
+      warnStore: "São necessários CLOUDFLARE_SYNC_WORKER_URL e CLOUDFLARE_SYNC_TOKEN para guardar a escolha de motor.",
+      warnUnreadable: "Não foi possível ler a escolha de motor guardada.",
+      missingSome: "{name}: ainda não configurado (falta {missing})",
+      missingNone: "{name}: ainda não configurado",
+      missingOff: "{name}: desligado (LOCAL_MODEL_ENABLED)",
+      speedNote: "Cada resposta mostra quanto tempo demorou, guardado com a resposta.",
+      memfragsOffNote: "As respostas do Laboratório são enviadas sem MemFrags. As suas conversas principais continuam a usá-los.",
+      promptRevision: "Prompt do Laboratório, revisão {n}.",
+      promptUsingMain: "É usado o seu prompt de companhia principal até escrever um prompt do Laboratório.",
+      editorIntro: "Usado nas conversas do Laboratório em vez do seu prompt de companhia, para experimentar alterações sem mexer nas conversas principais. Começa como uma cópia do seu prompt de companhia. Guardado neste navegador; cada gravação recebe um novo número de revisão, registado com cada resposta do Laboratório.",
+      editorPlaceholder: "Escreva ou cole aqui o prompt do Laboratório…",
+      editorCopy: "Uma cópia do seu prompt de companhia. Ainda não guardada como prompt do Laboratório.",
+      saveLabPrompt: "Guardar prompt do Laboratório",
+      resetPrompt: "Repor o prompt principal",
+      confirmReset: "Confirmar",
+      cancel: "Cancelar",
+      resetDone: "Reposto o seu prompt de companhia · revisão {n}.",
+      resetEmpty: "O seu prompt de companhia está vazio, por isso não havia nada para copiar.",
+      pillAsleep: "O fine-tune está a dormir",
+      pillAsleepNone: "O fine-tune está a dormir · sem minutos hoje",
+      pillWake: "Acordar ({min})",
+      pillWaking: "A acordar…",
+      pillWakingText: "A acordar o fine-tune… demora alguns minutos",
+      pillAwake: "O fine-tune está acordado · faltam {min}",
+      pillAwakeWarn: "O fine-tune está acordado · só faltam {min}",
+      pillSleep: "Adormecer",
+      pillSleeping: "A adormecer…",
+      stepAddress: "O endereço",
+      stepKey: "A chave",
+      stepServer: "O servidor do modelo",
+      stepCheck: "Verificação",
+      chk_not_checked: "Não verificado: um passo anterior falhou.",
+      chk_local_off: "O modelo local está desligado (LOCAL_MODEL_ENABLED).",
+      chk_settings_missing: "Faltam as definições do modelo local na Netlify ({missing}).",
+      chk_no_answer: "Sem resposta de {host}. O computador do modelo pode estar em suspensão ou offline, ou o túnel (como o Tailscale Funnel) pode estar desligado.",
+      chk_answered: "{host} respondeu.",
+      chk_key_refused: "A chave do portal foi recusada. Verifique se LOCAL_MODEL_API_KEY na Netlify corresponde à chave que o seu proxy ou servidor do modelo espera.",
+      chk_key_accepted: "A chave foi aceite.",
+      chk_loading: "A funcionar, mas ainda a carregar o modelo. Tente novamente daqui a um minuto.",
+      chk_tunnel_open: "Algo respondeu no endereço, por isso o túnel está aberto.",
+      chk_nothing_behind: "Nada respondeu por trás. Verifique se o seu proxy (como o Caddy) e o servidor do modelo (como o llama.cpp) estão ambos a funcionar.",
+      chk_ready: "Pronto. Carregado: {models}.",
+      chk_ready_no_name: "Pronto (sem nome de modelo indicado).",
+      chk_unclear: "Pouco claro.",
+      chk_unexpected: "Resposta inesperada (estado {status}{error})."
+    }),
+    de: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "Fine-Tune",
+      engineLocal: "Lokales Modell",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "Das Fine-Tune",
+      whoLocal: "Das lokale Modell",
+      whoEngine: "Die Engine",
+      styleAll: "Alles auf einmal",
+      styleWritten: "Während es geschrieben wird",
+      minutes: "{n} Min.",
+      speedLock: "Der Geschwindigkeitstest ist an, deshalb erscheinen Antworten, während sie geschrieben werden.",
+      errNoServer: "Das Portal konnte seinen Server nicht erreichen. Prüfe deine Verbindung und versuche es noch einmal.",
+      errGeneric: "Entschuldigung, etwas ist schiefgelaufen. Details stehen in der Konsole.",
+      errSignedOut: "Du wurdest abgemeldet. Lade die Seite neu und gib das Portal-Passwort noch einmal ein.",
+      errCutOff: "Die Antwort wurde abgebrochen, bevor ein Wort ankam. Bitte versuche es noch einmal.",
+      errEmpty: "{who} hat eine leere Antwort zurückgegeben. Bitte versuche es noch einmal.",
+      errBusy: "{who} ist gerade ausgelastet. Warte kurz und versuche es noch einmal.",
+      errProvider: "{who} konnte nicht antworten: {detail}",
+      errHttp: "Etwas ist schiefgelaufen (HTTP {status}). Versuche es gleich noch einmal.",
+      errUnreachable: "{who} war nicht erreichbar. Versuche es gleich noch einmal.",
+      errTimeout: "Die Antwort hat länger als Netlifys Grenze von 60 Sekunden gedauert und wurde deshalb gestoppt. Bitte versuche es noch einmal.",
+      errFinetuneAsleep: "Das Fine-Tune schläft. Tippe über dem Nachrichtenfeld auf Aufwecken und sende dann noch einmal.",
+      errFinetuneWaking: "Das Fine-Tune wird noch geweckt (das dauert ein paar Minuten). Versuche es gleich noch einmal.",
+      errLocalUnreachable: "Das lokale Modell antwortet gerade nicht. Der Computer, auf dem es läuft, schläft vielleicht, oder sein Modellserver ist aus. Wecke ihn und versuche es noch einmal, oder wähle eine andere Engine.",
+      errNotConfigured: "{who} ist gewählt, aber noch nicht eingerichtet (es fehlt {missing}). Füge diese Einstellungen in Netlify hinzu oder wähle eine andere Engine.",
+      errLocalDisabled: "Das lokale Modell ist gewählt, aber ausgeschaltet (LOCAL_MODEL_ENABLED). Schalte es ein oder wähle eine andere Engine.",
+      errLabEngineUnknown: "Das Labor konnte nicht prüfen, welche Engine es nutzen soll. Versuche es gleich noch einmal.",
+      errEngineNeedsPassword: "Zum Wechseln der Engine in den Einstellungen braucht es die Password + KV-Version des Portals. In der Basisversion setzt du ESCAPE_POD_ENGINE in Netlify.",
+      errEngineStore: "Zum Speichern einer Engine-Wahl braucht es CLOUDFLARE_SYNC_WORKER_URL und CLOUDFLARE_SYNC_TOKEN in Netlify.",
+      errEngineSave: "Die Engine-Wahl konnte nicht gespeichert werden. Es wurde nichts geändert.",
+      errLocalCheck: "Das lokale Modell konnte nicht geprüft werden.",
+      errFtNeedsPassword: "Der Fine-Tune-Schalter braucht die Password + KV-Version des Portals, damit nur du es wecken kannst.",
+      errFtNotConfigured: "Der Fine-Tune-Schalter ist noch nicht eingerichtet (es fehlt {missing}).",
+      errFtNoMinutes: "Heute sind keine Fine-Tune-Minuten mehr übrig. Um Mitternacht ({tz}) kommen {n} dazu.",
+      errFtWake: "Azure konnte das Fine-Tune nicht wecken: {detail}",
+      errFtWakeHint: "Der Pod hat den Ressourcennamen „{account}“ aus AZURE_FINETUNE_ENDPOINT gelesen. Wenn die Azure-Ressource deines Fine-Tunes anders heißt, trage ihren Namen in FINETUNE_ACCOUNT ein.",
+      errFtSleep: "Azure konnte das Fine-Tune nicht schlafen legen ({status}). Es kostet vielleicht noch Geld; versuche es noch einmal.",
+      errFtStatus: "Azure konnte den Status des Fine-Tunes nicht melden ({status}).",
+      errFtSignin: "Die Azure-Anmeldung für den Fine-Tune-Schalter ist fehlgeschlagen ({status}). Prüfe die Einstellungen FINETUNE_TENANT_ID, _CLIENT_ID und _CLIENT_SECRET.",
+      errFtSwitch: "Der Fine-Tune-Schalter konnte seinen gespeicherten Zustand nicht lesen. Versuche es gleich noch einmal.",
+      nothingChanged: "Nichts wurde geändert. {error}",
+      noteStopped: "Diese Antwort hat mittendrin aufgehört. {error}",
+      noteCutOff: "Diese Antwort wurde abgebrochen, bevor sie fertig war. Die Wörter oben bleiben erhalten.",
+      speedFirst: "Erstes Wort {s}",
+      speedNoFirst: "Kein erstes Wort",
+      speedDone: "fertig {s}",
+      speedStoppedAfter: "gestoppt nach {s}",
+      speedCutAfter: "abgebrochen nach {s}",
+      speedDropped: "ältere Nachrichten entfernt",
+      speedLocal: "Lokales Modell: {parts}",
+      speedRead: "gelesen {s} ({fresh} neu, {cached} im Cache)",
+      speedWrote: "geschrieben {s} ({n} Tokens)",
+      speedWroteRate: "geschrieben {s} ({n} Tokens, {rate}/s)",
+      headingEngine: "Engine",
+      headingReplies: "Antworten",
+      headingLabEngine: "Labor-Engine",
+      headingSpeed: "Geschwindigkeitstest",
+      headingLabPrompt: "Labor-Prompt",
+      headingLocal: "Lokales Modell",
+      headingChatWindow: "Chatfenster",
+      headingChatWindowLocal: "Chatfenster (lokales Modell)",
+      windowKeep: "Mindestens so viele deiner Nachrichten bleiben",
+      windowDrop: "Ältere Nachrichten fallen so viele auf einmal weg",
+      windowHelp: "Der Anfang des Chats bleibt zwischen zwei Kürzungen gleich, sodass das lokale Modell wiederverwendet, was es schon gelesen hat. Ersetzt das Kontextfenster, solange das lokale Modell antwortet.",
+      windowOther: "Mit dieser Engine nutzt das Labor die Einstellung Kontextfenster unten, wie deine Haupt-Chats.",
+      off: "Aus",
+      on: "An",
+      editLabPrompt: "Labor-Prompt bearbeiten",
+      checkLocal: "Lokales Modell prüfen",
+      checking: "Wird geprüft…",
+      exportSpeed: "Geschwindigkeitstests dieses Chats exportieren",
+      goToLab: "Zum Labor",
+      backToMain: "Zurück zu den Haupt-Chats",
+      labBadge: "Labor",
+      newLabThread: "Neue Labor-Unterhaltung",
+      labSettings: "Labor-Einstellungen",
+      notSetUpTitle: "In diesem Portal noch nicht eingerichtet",
+      checkingEngines: "Es wird geprüft, welche Engines eingerichtet sind…",
+      saving: "Wird gespeichert…",
+      labNoSwitch: "Das Labor nutzt hier die Engine des Portals. Eine eigene Engine-Wahl braucht die Password + KV-Version des Portals.",
+      mainNoSwitch: "Festgelegt durch ESCAPE_POD_ENGINE. Zum Wechseln hier braucht es die Password + KV-Version des Portals.",
+      labChoice: "Die Wahl des Labors, auf diesem Gerät gespeichert. Deine Haupt-Chats behalten ihre.",
+      mainChoice: "Deine Wahl wird für alle Geräte gespeichert.",
+      warnStore: "Zum Speichern einer Engine-Wahl braucht es CLOUDFLARE_SYNC_WORKER_URL und CLOUDFLARE_SYNC_TOKEN.",
+      warnUnreadable: "Die gespeicherte Engine-Wahl konnte nicht gelesen werden.",
+      missingSome: "{name}: noch nicht eingerichtet (es fehlt {missing})",
+      missingNone: "{name}: noch nicht eingerichtet",
+      missingOff: "{name}: ausgeschaltet (LOCAL_MODEL_ENABLED)",
+      speedNote: "Jede Antwort zeigt, wie lange sie gedauert hat, gespeichert mit der Antwort.",
+      memfragsOffNote: "Labor-Antworten werden ohne MemFrags gesendet. Deine Haupt-Chats nutzen sie weiterhin.",
+      promptRevision: "Labor-Prompt, Revision {n}.",
+      promptUsingMain: "Dein Haupt-Begleiter-Prompt wird genutzt, bis du einen Labor-Prompt schreibst.",
+      editorIntro: "Wird für Chats im Labor statt deines Begleiter-Prompts verwendet, damit du Änderungen ausprobieren kannst, ohne deine Haupt-Chats anzufassen. Er beginnt als Kopie deines Begleiter-Prompts. In diesem Browser gespeichert; jedes Speichern bekommt eine neue Revisionsnummer, die bei jeder Labor-Antwort festgehalten wird.",
+      editorPlaceholder: "Labor-Prompt hier schreiben oder einfügen…",
+      editorCopy: "Eine Kopie deines Begleiter-Prompts. Noch nicht als Labor-Prompt gespeichert.",
+      saveLabPrompt: "Labor-Prompt speichern",
+      resetPrompt: "Auf Haupt-Prompt zurücksetzen",
+      confirmReset: "Zurücksetzen bestätigen",
+      cancel: "Abbrechen",
+      resetDone: "Auf deinen Begleiter-Prompt zurückgesetzt · Revision {n}.",
+      resetEmpty: "Dein Begleiter-Prompt ist leer, es gab also nichts zu kopieren.",
+      pillAsleep: "Das Fine-Tune schläft",
+      pillAsleepNone: "Das Fine-Tune schläft · heute keine Minuten mehr",
+      pillWake: "Aufwecken ({min})",
+      pillWaking: "Wird geweckt…",
+      pillWakingText: "Das Fine-Tune wird geweckt… das dauert ein paar Minuten",
+      pillAwake: "Das Fine-Tune ist wach · noch {min}",
+      pillAwakeWarn: "Das Fine-Tune ist wach · nur noch {min}",
+      pillSleep: "Schlafen legen",
+      pillSleeping: "Wird schlafen gelegt…",
+      stepAddress: "Die Adresse",
+      stepKey: "Der Schlüssel",
+      stepServer: "Der Modellserver",
+      stepCheck: "Prüfung",
+      chk_not_checked: "Nicht geprüft: ein früherer Schritt ist fehlgeschlagen.",
+      chk_local_off: "Das lokale Modell ist ausgeschaltet (LOCAL_MODEL_ENABLED).",
+      chk_settings_missing: "Die Einstellungen für das lokale Modell fehlen in Netlify ({missing}).",
+      chk_no_answer: "Keine Antwort von {host}. Der Computer mit dem Modell schläft vielleicht oder ist offline, oder sein Tunnel (wie Tailscale Funnel) ist aus.",
+      chk_answered: "{host} hat geantwortet.",
+      chk_key_refused: "Der Schlüssel des Portals wurde abgelehnt. Prüfe, ob LOCAL_MODEL_API_KEY in Netlify zu dem Schlüssel passt, den dein Proxy oder Modellserver erwartet.",
+      chk_key_accepted: "Der Schlüssel wurde angenommen.",
+      chk_loading: "Läuft, lädt aber noch das Modell. Versuche es in einer Minute noch einmal.",
+      chk_tunnel_open: "Unter der Adresse hat etwas geantwortet, der Tunnel ist also offen.",
+      chk_nothing_behind: "Dahinter hat nichts geantwortet. Prüfe, ob dein Proxy (wie Caddy) und der Modellserver (wie llama.cpp) beide laufen.",
+      chk_ready: "Bereit. Geladen: {models}.",
+      chk_ready_no_name: "Bereit (kein Modellname gemeldet).",
+      chk_unclear: "Unklar.",
+      chk_unexpected: "Unerwartete Antwort (Status {status}{error})."
+    }),
+    it: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "Fine-tune",
+      engineLocal: "Modello locale",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "Il fine-tune",
+      whoLocal: "Il modello locale",
+      whoEngine: "Il motore",
+      styleAll: "Tutto insieme",
+      styleWritten: "Mentre viene scritta",
+      minutes: "{n} min",
+      speedLock: "La modalità test di velocità è attiva, quindi le risposte compaiono mentre vengono scritte.",
+      errNoServer: "Il portale non è riuscito a raggiungere il suo server. Controlla la connessione e riprova.",
+      errGeneric: "Spiacenti, qualcosa è andato storto. Controlla la console per i dettagli.",
+      errSignedOut: "Sei stato disconnesso. Ricarica la pagina e inserisci di nuovo la password del portale.",
+      errCutOff: "La risposta si è interrotta prima che arrivasse qualsiasi parola. Riprova.",
+      errEmpty: "{who} ha restituito una risposta vuota. Riprova.",
+      errBusy: "{who} è occupato in questo momento. Aspetta un attimo e riprova.",
+      errProvider: "{who} non è riuscito a rispondere: {detail}",
+      errHttp: "Qualcosa è andato storto (HTTP {status}). Riprova tra un momento.",
+      errUnreachable: "Impossibile raggiungere {who}. Riprova tra un momento.",
+      errTimeout: "La risposta ha superato il limite di 60 secondi di Netlify, quindi è stata fermata. Riprova.",
+      errFinetuneAsleep: "Il fine-tune dorme. Tocca Sveglia sopra la casella del messaggio, poi invia di nuovo.",
+      errFinetuneWaking: "Il fine-tune si sta ancora svegliando (ci vuole qualche minuto). Riprova tra un momento.",
+      errLocalUnreachable: "Il modello locale non risponde in questo momento. Il computer su cui gira potrebbe essere in stop, o il suo server del modello potrebbe essere spento. Riattivalo e riprova, oppure scegli un altro motore.",
+      errNotConfigured: "{who} è scelto, ma non è ancora configurato (manca {missing}). Aggiungi queste impostazioni in Netlify oppure scegli un altro motore.",
+      errLocalDisabled: "Il modello locale è scelto, ma è disattivato (LOCAL_MODEL_ENABLED). Attivalo oppure scegli un altro motore.",
+      errLabEngineUnknown: "Il Laboratorio non è riuscito a verificare quale motore usare. Riprova tra un momento.",
+      errEngineNeedsPassword: "Per cambiare motore nelle impostazioni serve la versione Password + KV del portale. Nella versione base, imposta ESCAPE_POD_ENGINE in Netlify.",
+      errEngineStore: "Per salvare la scelta del motore servono CLOUDFLARE_SYNC_WORKER_URL e CLOUDFLARE_SYNC_TOKEN in Netlify.",
+      errEngineSave: "Non è stato possibile salvare la scelta del motore. Non è cambiato nulla.",
+      errLocalCheck: "Impossibile verificare il modello locale.",
+      errFtNeedsPassword: "L’interruttore del fine-tune richiede la versione Password + KV del portale, così solo tu puoi svegliarlo.",
+      errFtNotConfigured: "L’interruttore del fine-tune non è ancora configurato (manca {missing}).",
+      errFtNoMinutes: "Oggi non restano minuti di fine-tune. Ne arrivano altri {n} a mezzanotte ({tz}).",
+      errFtWake: "Azure non è riuscito a svegliare il fine-tune: {detail}",
+      errFtWakeHint: "Il Pod ha letto il nome della risorsa \"{account}\" da AZURE_FINETUNE_ENDPOINT. Se la risorsa Azure del tuo fine-tune ha un altro nome, inserisci quel nome in FINETUNE_ACCOUNT.",
+      errFtSleep: "Azure non è riuscito ad addormentare il fine-tune ({status}). Potrebbe ancora essere a pagamento; riprova.",
+      errFtStatus: "Azure non è riuscito a indicare lo stato del fine-tune ({status}).",
+      errFtSignin: "L’accesso ad Azure dell’interruttore del fine-tune non è riuscito ({status}). Controlla le impostazioni FINETUNE_TENANT_ID, _CLIENT_ID e _CLIENT_SECRET.",
+      errFtSwitch: "L’interruttore del fine-tune non è riuscito a leggere il suo stato salvato. Riprova tra un momento.",
+      nothingChanged: "Non è cambiato nulla. {error}",
+      noteStopped: "Questa risposta si è fermata a metà. {error}",
+      noteCutOff: "Questa risposta si è interrotta prima di finire. Le parole sopra restano.",
+      speedFirst: "Prima parola {s}",
+      speedNoFirst: "Nessuna prima parola",
+      speedDone: "finita {s}",
+      speedStoppedAfter: "fermata dopo {s}",
+      speedCutAfter: "interrotta dopo {s}",
+      speedDropped: "messaggi vecchi rimossi",
+      speedLocal: "Modello locale: {parts}",
+      speedRead: "letto {s} ({fresh} nuovi, {cached} in cache)",
+      speedWrote: "scritto {s} ({n} token)",
+      speedWroteRate: "scritto {s} ({n} token, {rate}/s)",
+      headingEngine: "Motore",
+      headingReplies: "Risposte",
+      headingLabEngine: "Motore del Laboratorio",
+      headingSpeed: "Modalità test di velocità",
+      headingLabPrompt: "Prompt del Laboratorio",
+      headingLocal: "Modello locale",
+      headingChatWindow: "Finestra della chat",
+      headingChatWindowLocal: "Finestra della chat (modello locale)",
+      windowKeep: "Restano almeno questi tuoi messaggi",
+      windowDrop: "I messaggi vecchi escono a gruppi di",
+      windowHelp: "L’inizio della chat resta uguale tra un’uscita e l’altra, così il modello locale riusa ciò che ha già letto. Sostituisce Finestra di contesto mentre risponde il modello locale.",
+      windowOther: "Con questo motore, il Laboratorio usa l’impostazione Finestra di contesto qui sotto, come le tue chat principali.",
+      off: "Disattivato",
+      on: "Attivato",
+      editLabPrompt: "Modifica il prompt del Laboratorio",
+      checkLocal: "Verifica il modello locale",
+      checking: "Verifica in corso…",
+      exportSpeed: "Esporta i test di velocità di questa chat",
+      goToLab: "Vai al Laboratorio",
+      backToMain: "Torna alle chat principali",
+      labBadge: "Lab",
+      newLabThread: "Nuova conversazione del Laboratorio",
+      labSettings: "Impostazioni del Laboratorio",
+      notSetUpTitle: "Non ancora configurato su questo portale",
+      checkingEngines: "Verifica dei motori configurati…",
+      saving: "Salvataggio…",
+      labNoSwitch: "Qui il Laboratorio usa il motore del portale. Avere un motore proprio richiede la versione Password + KV del portale.",
+      mainNoSwitch: "Impostato da ESCAPE_POD_ENGINE. Per cambiarlo qui serve la versione Password + KV del portale.",
+      labChoice: "La scelta del Laboratorio, salvata su questo dispositivo. Le tue chat principali mantengono la loro.",
+      mainChoice: "La tua scelta è salvata per tutti i dispositivi.",
+      warnStore: "Servono CLOUDFLARE_SYNC_WORKER_URL e CLOUDFLARE_SYNC_TOKEN per salvare la scelta del motore.",
+      warnUnreadable: "Non è stato possibile leggere la scelta del motore salvata.",
+      missingSome: "{name}: non ancora configurato (manca {missing})",
+      missingNone: "{name}: non ancora configurato",
+      missingOff: "{name}: disattivato (LOCAL_MODEL_ENABLED)",
+      speedNote: "Ogni risposta mostra quanto ci ha messo, salvato con la risposta.",
+      memfragsOffNote: "Le risposte del Laboratorio sono inviate senza MemFrags. Le tue chat principali li usano ancora.",
+      promptRevision: "Prompt del Laboratorio, revisione {n}.",
+      promptUsingMain: "Si usa il tuo prompt del compagno principale finché non scrivi un prompt del Laboratorio.",
+      editorIntro: "Usato per le chat del Laboratorio al posto del tuo prompt del compagno, così puoi provare modifiche senza toccare le chat principali. Parte come copia del tuo prompt del compagno. Salvato in questo browser; ogni salvataggio riceve un nuovo numero di revisione, registrato con ogni risposta del Laboratorio.",
+      editorPlaceholder: "Scrivi o incolla qui il prompt del Laboratorio…",
+      editorCopy: "Una copia del tuo prompt del compagno. Non ancora salvata come prompt del Laboratorio.",
+      saveLabPrompt: "Salva il prompt del Laboratorio",
+      resetPrompt: "Ripristina il prompt principale",
+      confirmReset: "Conferma",
+      cancel: "Annulla",
+      resetDone: "Ripristinato il tuo prompt del compagno · revisione {n}.",
+      resetEmpty: "Il tuo prompt del compagno è vuoto, quindi non c’era nulla da copiare.",
+      pillAsleep: "Il fine-tune dorme",
+      pillAsleepNone: "Il fine-tune dorme · nessun minuto rimasto oggi",
+      pillWake: "Sveglia ({min})",
+      pillWaking: "Risveglio…",
+      pillWakingText: "Risveglio del fine-tune… ci vuole qualche minuto",
+      pillAwake: "Il fine-tune è sveglio · restano {min}",
+      pillAwakeWarn: "Il fine-tune è sveglio · restano solo {min}",
+      pillSleep: "Addormenta",
+      pillSleeping: "Addormentamento…",
+      stepAddress: "L’indirizzo",
+      stepKey: "La chiave",
+      stepServer: "Il server del modello",
+      stepCheck: "Verifica",
+      chk_not_checked: "Non verificato: un passaggio precedente non è riuscito.",
+      chk_local_off: "Il modello locale è disattivato (LOCAL_MODEL_ENABLED).",
+      chk_settings_missing: "Mancano le impostazioni del modello locale in Netlify ({missing}).",
+      chk_no_answer: "Nessuna risposta da {host}. Il computer del modello potrebbe essere in stop o offline, o il suo tunnel (come Tailscale Funnel) potrebbe essere spento.",
+      chk_answered: "{host} ha risposto.",
+      chk_key_refused: "La chiave del portale è stata rifiutata. Controlla che LOCAL_MODEL_API_KEY in Netlify corrisponda alla chiave che il tuo proxy o server del modello si aspetta.",
+      chk_key_accepted: "La chiave è stata accettata.",
+      chk_loading: "In funzione, ma sta ancora caricando il modello. Riprova tra un minuto.",
+      chk_tunnel_open: "Qualcosa ha risposto all’indirizzo, quindi il tunnel è aperto.",
+      chk_nothing_behind: "Dietro non ha risposto nulla. Controlla che il tuo proxy (come Caddy) e il server del modello (come llama.cpp) siano entrambi in funzione.",
+      chk_ready: "Pronto. Caricato: {models}.",
+      chk_ready_no_name: "Pronto (nessun nome di modello indicato).",
+      chk_unclear: "Non chiaro.",
+      chk_unexpected: "Risposta inattesa (stato {status}{error})."
+    }),
+    pl: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "Fine-tune",
+      engineLocal: "Model lokalny",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "Fine-tune",
+      whoLocal: "Model lokalny",
+      whoEngine: "Silnik",
+      styleAll: "Wszystko naraz",
+      styleWritten: "W trakcie pisania",
+      minutes: "{n} min",
+      speedLock: "Tryb testu szybkości jest włączony, więc odpowiedzi pojawiają się w trakcie pisania.",
+      errNoServer: "Portal nie mógł połączyć się ze swoim serwerem. Sprawdź połączenie i spróbuj ponownie.",
+      errGeneric: "Przepraszamy, coś poszło nie tak. Szczegóły są w konsoli.",
+      errSignedOut: "Nastąpiło wylogowanie. Odśwież stronę i ponownie wpisz hasło do portalu.",
+      errCutOff: "Odpowiedź została przerwana, zanim dotarło jakiekolwiek słowo. Spróbuj ponownie.",
+      errEmpty: "{who}: odpowiedź jest pusta. Spróbuj ponownie.",
+      errBusy: "{who}: teraz jest zbyt duże obciążenie. Poczekaj chwilę i spróbuj ponownie.",
+      errProvider: "{who}: nie udało się odpowiedzieć: {detail}",
+      errHttp: "Coś poszło nie tak (HTTP {status}). Spróbuj ponownie za chwilę.",
+      errUnreachable: "{who}: brak połączenia. Spróbuj ponownie za chwilę.",
+      errTimeout: "Odpowiedź trwała dłużej niż 60-sekundowy limit Netlify, więc została zatrzymana. Spróbuj ponownie.",
+      errFinetuneAsleep: "Fine-tune śpi. Dotknij Obudź nad polem wiadomości, a potem wyślij ponownie.",
+      errFinetuneWaking: "Fine-tune wciąż się budzi (trwa to kilka minut). Spróbuj ponownie za chwilę.",
+      errLocalUnreachable: "Model lokalny teraz nie odpowiada. Komputer, na którym działa, może być uśpiony albo jego serwer modelu może być wyłączony. Obudź go i spróbuj ponownie albo wybierz inny silnik.",
+      errNotConfigured: "{who}: wybrany, ale jeszcze nieskonfigurowany (brakuje {missing}). Dodaj te ustawienia w Netlify albo wybierz inny silnik.",
+      errLocalDisabled: "Wybrano model lokalny, ale jest wyłączony (LOCAL_MODEL_ENABLED). Włącz go albo wybierz inny silnik.",
+      errLabEngineUnknown: "Laboratorium nie mogło sprawdzić, którego silnika użyć. Spróbuj ponownie za chwilę.",
+      errEngineNeedsPassword: "Zmiana silnika w ustawieniach wymaga wersji Password + KV portalu. W wersji podstawowej ustaw ESCAPE_POD_ENGINE w Netlify.",
+      errEngineStore: "Zapisanie wyboru silnika wymaga CLOUDFLARE_SYNC_WORKER_URL i CLOUDFLARE_SYNC_TOKEN w Netlify.",
+      errEngineSave: "Nie udało się zapisać wyboru silnika. Nic nie zostało zmienione.",
+      errLocalCheck: "Nie udało się sprawdzić modelu lokalnego.",
+      errFtNeedsPassword: "Przełącznik fine-tune wymaga wersji Password + KV portalu, żeby nikt poza Tobą nie mógł go obudzić.",
+      errFtNotConfigured: "Przełącznik fine-tune nie jest jeszcze skonfigurowany (brakuje {missing}).",
+      errFtNoMinutes: "Na dziś nie zostało już minut fine-tune. O północy ({tz}) przybędzie {n}.",
+      errFtWake: "Azure nie mógł obudzić fine-tune: {detail}",
+      errFtWakeHint: "Pod odczytał nazwę zasobu „{account}” z AZURE_FINETUNE_ENDPOINT. Jeśli zasób Azure Twojego fine-tune nazywa się inaczej, wpisz jego nazwę w FINETUNE_ACCOUNT.",
+      errFtSleep: "Azure nie mógł uśpić fine-tune ({status}). Może wciąż naliczać opłaty; spróbuj ponownie.",
+      errFtStatus: "Azure nie mógł podać stanu fine-tune ({status}).",
+      errFtSignin: "Logowanie do Azure dla przełącznika fine-tune nie powiodło się ({status}). Sprawdź ustawienia FINETUNE_TENANT_ID, _CLIENT_ID i _CLIENT_SECRET.",
+      errFtSwitch: "Przełącznik fine-tune nie mógł odczytać zapisanego stanu. Spróbuj ponownie za chwilę.",
+      nothingChanged: "Nic nie zostało zmienione. {error}",
+      noteStopped: "Ta odpowiedź zatrzymała się w połowie. {error}",
+      noteCutOff: "Ta odpowiedź została przerwana przed końcem. Słowa powyżej zostają.",
+      speedFirst: "Pierwsze słowo {s}",
+      speedNoFirst: "Brak pierwszego słowa",
+      speedDone: "gotowe {s}",
+      speedStoppedAfter: "zatrzymane po {s}",
+      speedCutAfter: "przerwane po {s}",
+      speedDropped: "starsze wiadomości usunięte",
+      speedLocal: "Model lokalny: {parts}",
+      speedRead: "odczyt {s} ({fresh} nowych, {cached} z pamięci podręcznej)",
+      speedWrote: "zapis {s} ({n} tokenów)",
+      speedWroteRate: "zapis {s} ({n} tokenów, {rate}/s)",
+      headingEngine: "Silnik",
+      headingReplies: "Odpowiedzi",
+      headingLabEngine: "Silnik Laboratorium",
+      headingSpeed: "Tryb testu szybkości",
+      headingLabPrompt: "Prompt Laboratorium",
+      headingLocal: "Model lokalny",
+      headingChatWindow: "Okno czatu",
+      headingChatWindowLocal: "Okno czatu (model lokalny)",
+      windowKeep: "Zostaje co najmniej tyle Twoich wiadomości",
+      windowDrop: "Starsze wiadomości znikają po tyle naraz",
+      windowHelp: "Początek czatu pozostaje taki sam między usunięciami, więc model lokalny ponownie wykorzystuje to, co już przeczytał. Zastępuje Okno kontekstu, gdy odpowiada model lokalny.",
+      windowOther: "Z tym silnikiem Laboratorium używa ustawienia Okno kontekstu poniżej, tak jak Twoje główne czaty.",
+      off: "Wył.",
+      on: "Wł.",
+      editLabPrompt: "Edytuj prompt Laboratorium",
+      checkLocal: "Sprawdź model lokalny",
+      checking: "Sprawdzanie…",
+      exportSpeed: "Eksportuj testy szybkości tego czatu",
+      goToLab: "Przejdź do Laboratorium",
+      backToMain: "Wróć do głównych czatów",
+      labBadge: "Lab",
+      newLabThread: "Nowa rozmowa w Laboratorium",
+      labSettings: "Ustawienia Laboratorium",
+      notSetUpTitle: "Jeszcze nieskonfigurowany w tym portalu",
+      checkingEngines: "Sprawdzanie, które silniki są skonfigurowane…",
+      saving: "Zapisywanie…",
+      labNoSwitch: "Tutaj Laboratorium używa silnika portalu. Własny wybór silnika wymaga wersji Password + KV portalu.",
+      mainNoSwitch: "Ustawione przez ESCAPE_POD_ENGINE. Zmiana tutaj wymaga wersji Password + KV portalu.",
+      labChoice: "Wybór Laboratorium, zapisany na tym urządzeniu. Twoje główne czaty zachowują swój.",
+      mainChoice: "Twój wybór jest zapisywany dla wszystkich urządzeń.",
+      warnStore: "Do zapisania wyboru silnika potrzebne są CLOUDFLARE_SYNC_WORKER_URL i CLOUDFLARE_SYNC_TOKEN.",
+      warnUnreadable: "Nie udało się odczytać zapisanego wyboru silnika.",
+      missingSome: "{name}: jeszcze nieskonfigurowany (brakuje {missing})",
+      missingNone: "{name}: jeszcze nieskonfigurowany",
+      missingOff: "{name}: wyłączony (LOCAL_MODEL_ENABLED)",
+      speedNote: "Każda odpowiedź pokazuje, ile trwała, zapisane razem z odpowiedzią.",
+      memfragsOffNote: "Odpowiedzi w Laboratorium są wysyłane bez MemFrags. Twoje główne czaty nadal ich używają.",
+      promptRevision: "Prompt Laboratorium, wersja {n}.",
+      promptUsingMain: "Używany jest Twój główny prompt towarzysza, dopóki nie napiszesz promptu Laboratorium.",
+      editorIntro: "Używany w czatach Laboratorium zamiast promptu towarzysza, żeby można było testować zmiany bez ruszania głównych czatów. Na początku jest kopią promptu towarzysza. Zapisywany w tej przeglądarce; każdy zapis dostaje nowy numer wersji, notowany przy każdej odpowiedzi w Laboratorium.",
+      editorPlaceholder: "Napisz lub wklej tutaj prompt Laboratorium…",
+      editorCopy: "Kopia Twojego promptu towarzysza. Jeszcze niezapisana jako prompt Laboratorium.",
+      saveLabPrompt: "Zapisz prompt Laboratorium",
+      resetPrompt: "Przywróć główny prompt",
+      confirmReset: "Potwierdź",
+      cancel: "Anuluj",
+      resetDone: "Przywrócono Twój prompt towarzysza · wersja {n}.",
+      resetEmpty: "Twój prompt towarzysza jest pusty, więc nie było czego skopiować.",
+      pillAsleep: "Fine-tune śpi",
+      pillAsleepNone: "Fine-tune śpi · na dziś brak minut",
+      pillWake: "Obudź ({min})",
+      pillWaking: "Budzenie…",
+      pillWakingText: "Budzenie fine-tune… to trwa kilka minut",
+      pillAwake: "Fine-tune nie śpi · zostało {min}",
+      pillAwakeWarn: "Fine-tune nie śpi · zostało tylko {min}",
+      pillSleep: "Uśpij",
+      pillSleeping: "Usypianie…",
+      stepAddress: "Adres",
+      stepKey: "Klucz",
+      stepServer: "Serwer modelu",
+      stepCheck: "Sprawdzenie",
+      chk_not_checked: "Nie sprawdzono: wcześniejszy krok się nie powiódł.",
+      chk_local_off: "Model lokalny jest wyłączony (LOCAL_MODEL_ENABLED).",
+      chk_settings_missing: "Brakuje ustawień modelu lokalnego w Netlify ({missing}).",
+      chk_no_answer: "Brak odpowiedzi od {host}. Komputer z modelem może być uśpiony lub offline albo jego tunel (np. Tailscale Funnel) może być wyłączony.",
+      chk_answered: "{host} odpowiedział.",
+      chk_key_refused: "Klucz portalu został odrzucony. Sprawdź, czy LOCAL_MODEL_API_KEY w Netlify zgadza się z kluczem, którego oczekuje Twój proxy lub serwer modelu.",
+      chk_key_accepted: "Klucz został przyjęty.",
+      chk_loading: "Działa, ale wciąż wczytuje model. Spróbuj ponownie za minutę.",
+      chk_tunnel_open: "Coś odpowiedziało pod adresem, więc tunel jest otwarty.",
+      chk_nothing_behind: "Za nim nic nie odpowiedziało. Sprawdź, czy Twój proxy (np. Caddy) i serwer modelu (np. llama.cpp) oba działają.",
+      chk_ready: "Gotowe. Wczytano: {models}.",
+      chk_ready_no_name: "Gotowe (nie podano nazwy modelu).",
+      chk_unclear: "Niejasne.",
+      chk_unexpected: "Nieoczekiwana odpowiedź (status {status}{error})."
+    }),
+    ru: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "Fine-tune",
+      engineLocal: "Локальная модель",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "Fine-tune",
+      whoLocal: "Локальная модель",
+      whoEngine: "Движок",
+      styleAll: "Целиком",
+      styleWritten: "По мере написания",
+      minutes: "{n} мин",
+      speedLock: "Режим теста скорости включён, поэтому ответы появляются по мере написания.",
+      errNoServer: "Портал не смог связаться со своим сервером. Проверьте подключение и попробуйте ещё раз.",
+      errGeneric: "Извините, что-то пошло не так. Подробности в консоли.",
+      errSignedOut: "Вы вышли из системы. Перезагрузите страницу и снова введите пароль портала.",
+      errCutOff: "Ответ оборвался, не прислав ни одного слова. Попробуйте ещё раз.",
+      errEmpty: "{who}: пришёл пустой ответ. Попробуйте ещё раз.",
+      errBusy: "{who}: сейчас слишком много запросов. Подождите немного и попробуйте ещё раз.",
+      errProvider: "{who}: не удалось получить ответ: {detail}",
+      errHttp: "Что-то пошло не так (HTTP {status}). Попробуйте ещё раз чуть позже.",
+      errUnreachable: "{who}: нет связи. Попробуйте ещё раз чуть позже.",
+      errTimeout: "Ответ шёл дольше 60-секундного лимита Netlify, поэтому он был остановлен. Попробуйте ещё раз.",
+      errFinetuneAsleep: "Fine-tune спит. Нажмите «Разбудить» над полем сообщения, затем отправьте ещё раз.",
+      errFinetuneWaking: "Fine-tune ещё просыпается (это занимает несколько минут). Попробуйте ещё раз чуть позже.",
+      errLocalUnreachable: "Локальная модель сейчас не отвечает. Возможно, компьютер, на котором она работает, спит или его сервер модели выключен. Разбудите его и попробуйте ещё раз или выберите другой движок.",
+      errNotConfigured: "{who}: выбран, но ещё не настроен (не хватает {missing}). Добавьте эти настройки в Netlify или выберите другой движок.",
+      errLocalDisabled: "Выбрана локальная модель, но она выключена (LOCAL_MODEL_ENABLED). Включите её или выберите другой движок.",
+      errLabEngineUnknown: "Лаборатория не смогла проверить, какой движок использовать. Попробуйте ещё раз чуть позже.",
+      errEngineNeedsPassword: "Для смены движка в настройках нужна версия портала Password + KV. В базовой версии задайте ESCAPE_POD_ENGINE в Netlify.",
+      errEngineStore: "Чтобы сохранить выбор движка, нужны CLOUDFLARE_SYNC_WORKER_URL и CLOUDFLARE_SYNC_TOKEN в Netlify.",
+      errEngineSave: "Не удалось сохранить выбор движка. Ничего не изменилось.",
+      errLocalCheck: "Не удалось проверить локальную модель.",
+      errFtNeedsPassword: "Переключателю fine-tune нужна версия портала Password + KV, чтобы разбудить его могли только вы.",
+      errFtNotConfigured: "Переключатель fine-tune ещё не настроен (не хватает {missing}).",
+      errFtNoMinutes: "На сегодня минуты fine-tune закончились. В полночь ({tz}) придут ещё {n}.",
+      errFtWake: "Azure не смог разбудить fine-tune: {detail}",
+      errFtWakeHint: "Pod прочитал имя ресурса «{account}» из AZURE_FINETUNE_ENDPOINT. Если ресурс Azure вашего fine-tune называется иначе, укажите его имя в FINETUNE_ACCOUNT.",
+      errFtSleep: "Azure не смог усыпить fine-tune ({status}). Возможно, за него всё ещё начисляется плата; попробуйте ещё раз.",
+      errFtStatus: "Azure не смог сообщить состояние fine-tune ({status}).",
+      errFtSignin: "Вход в Azure для переключателя fine-tune не удался ({status}). Проверьте настройки FINETUNE_TENANT_ID, _CLIENT_ID и _CLIENT_SECRET.",
+      errFtSwitch: "Переключатель fine-tune не смог прочитать своё сохранённое состояние. Попробуйте ещё раз чуть позже.",
+      nothingChanged: "Ничего не изменилось. {error}",
+      noteStopped: "Этот ответ остановился на полпути. {error}",
+      noteCutOff: "Этот ответ оборвался, не дойдя до конца. Слова выше сохранены.",
+      speedFirst: "Первое слово {s}",
+      speedNoFirst: "Нет первого слова",
+      speedDone: "готово {s}",
+      speedStoppedAfter: "остановлено через {s}",
+      speedCutAfter: "оборвалось через {s}",
+      speedDropped: "старые сообщения убраны",
+      speedLocal: "Локальная модель: {parts}",
+      speedRead: "чтение {s} ({fresh} новых, {cached} из кэша)",
+      speedWrote: "запись {s} ({n} токенов)",
+      speedWroteRate: "запись {s} ({n} токенов, {rate}/с)",
+      headingEngine: "Движок",
+      headingReplies: "Ответы",
+      headingLabEngine: "Движок лаборатории",
+      headingSpeed: "Режим теста скорости",
+      headingLabPrompt: "Промпт лаборатории",
+      headingLocal: "Локальная модель",
+      headingChatWindow: "Окно чата",
+      headingChatWindowLocal: "Окно чата (локальная модель)",
+      windowKeep: "Остаётся не меньше стольких ваших сообщений",
+      windowDrop: "Старые сообщения уходят по столько за раз",
+      windowHelp: "Начало чата между удалениями не меняется, поэтому локальная модель повторно использует уже прочитанное. Заменяет «Окно контекста», пока отвечает локальная модель.",
+      windowOther: "С этим движком лаборатория использует настройку «Окно контекста» ниже, как и ваши основные чаты.",
+      off: "Выкл.",
+      on: "Вкл.",
+      editLabPrompt: "Изменить промпт лаборатории",
+      checkLocal: "Проверить локальную модель",
+      checking: "Проверка…",
+      exportSpeed: "Экспортировать тесты скорости этого чата",
+      goToLab: "Перейти в лабораторию",
+      backToMain: "Назад к основным чатам",
+      labBadge: "Лаборатория",
+      newLabThread: "Новый диалог в лаборатории",
+      labSettings: "Настройки лаборатории",
+      notSetUpTitle: "На этом портале ещё не настроено",
+      checkingEngines: "Проверяем, какие движки настроены…",
+      saving: "Сохранение…",
+      labNoSwitch: "Здесь лаборатория использует движок портала. Для собственного выбора движка нужна версия портала Password + KV.",
+      mainNoSwitch: "Задано через ESCAPE_POD_ENGINE. Для переключения здесь нужна версия портала Password + KV.",
+      labChoice: "Выбор лаборатории, сохранён на этом устройстве. Основные чаты сохраняют свой.",
+      mainChoice: "Ваш выбор сохраняется для всех устройств.",
+      warnStore: "Чтобы сохранить выбор движка, нужны CLOUDFLARE_SYNC_WORKER_URL и CLOUDFLARE_SYNC_TOKEN.",
+      warnUnreadable: "Не удалось прочитать сохранённый выбор движка.",
+      missingSome: "{name}: ещё не настроено (не хватает {missing})",
+      missingNone: "{name}: ещё не настроено",
+      missingOff: "{name}: выключено (LOCAL_MODEL_ENABLED)",
+      speedNote: "Каждый ответ показывает, сколько он занял; сохраняется вместе с ответом.",
+      memfragsOffNote: "Ответы лаборатории отправляются без MemFrags. Основные чаты по-прежнему их используют.",
+      promptRevision: "Промпт лаборатории, версия {n}.",
+      promptUsingMain: "Используется ваш основной промпт компаньона, пока вы не напишете промпт лаборатории.",
+      editorIntro: "Используется в чатах лаборатории вместо промпта компаньона, чтобы можно было пробовать изменения, не трогая основные чаты. Сначала это копия вашего промпта компаньона. Сохраняется в этом браузере; каждое сохранение получает новый номер версии, который записывается с каждым ответом лаборатории.",
+      editorPlaceholder: "Напишите или вставьте сюда промпт лаборатории…",
+      editorCopy: "Копия вашего промпта компаньона. Ещё не сохранена как промпт лаборатории.",
+      saveLabPrompt: "Сохранить промпт лаборатории",
+      resetPrompt: "Вернуть основной промпт",
+      confirmReset: "Подтвердить",
+      cancel: "Отмена",
+      resetDone: "Возвращён ваш промпт компаньона · версия {n}.",
+      resetEmpty: "Ваш промпт компаньона пуст, так что копировать было нечего.",
+      pillAsleep: "Fine-tune спит",
+      pillAsleepNone: "Fine-tune спит · на сегодня минут не осталось",
+      pillWake: "Разбудить ({min})",
+      pillWaking: "Пробуждение…",
+      pillWakingText: "Fine-tune просыпается… это займёт несколько минут",
+      pillAwake: "Fine-tune не спит · осталось {min}",
+      pillAwakeWarn: "Fine-tune не спит · осталось всего {min}",
+      pillSleep: "Усыпить",
+      pillSleeping: "Усыпление…",
+      stepAddress: "Адрес",
+      stepKey: "Ключ",
+      stepServer: "Сервер модели",
+      stepCheck: "Проверка",
+      chk_not_checked: "Не проверено: предыдущий шаг не прошёл.",
+      chk_local_off: "Локальная модель выключена (LOCAL_MODEL_ENABLED).",
+      chk_settings_missing: "В Netlify не хватает настроек локальной модели ({missing}).",
+      chk_no_answer: "Нет ответа от {host}. Компьютер с моделью может спать или быть офлайн, либо его туннель (например, Tailscale Funnel) выключен.",
+      chk_answered: "{host} ответил.",
+      chk_key_refused: "Ключ портала отклонён. Проверьте, что LOCAL_MODEL_API_KEY в Netlify совпадает с ключом, который ожидает ваш прокси или сервер модели.",
+      chk_key_accepted: "Ключ принят.",
+      chk_loading: "Работает, но ещё загружает модель. Попробуйте ещё раз через минуту.",
+      chk_tunnel_open: "По адресу что-то ответило, значит туннель открыт.",
+      chk_nothing_behind: "За ним ничего не ответило. Проверьте, что ваш прокси (например, Caddy) и сервер модели (например, llama.cpp) оба запущены.",
+      chk_ready: "Готово. Загружено: {models}.",
+      chk_ready_no_name: "Готово (имя модели не сообщено).",
+      chk_unclear: "Непонятно.",
+      chk_unexpected: "Неожиданный ответ (статус {status}{error})."
+    }),
+    ja: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "ファインチューン",
+      engineLocal: "ローカルモデル",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "ファインチューン",
+      whoLocal: "ローカルモデル",
+      whoEngine: "エンジン",
+      styleAll: "まとめて表示",
+      styleWritten: "書きながら表示",
+      minutes: "{n}分",
+      speedLock: "速度テストモードがオンなので、返信は書きながら表示されます。",
+      errNoServer: "ポータルがサーバーに接続できませんでした。接続を確認して、もう一度お試しください。",
+      errGeneric: "問題が発生しました。詳しくはコンソールを確認してください。",
+      errSignedOut: "サインアウトされました。ページを再読み込みして、ポータルのパスワードをもう一度入力してください。",
+      errCutOff: "言葉が届く前に返信が途切れました。もう一度お試しください。",
+      errEmpty: "{who}から空の返信が返ってきました。もう一度お試しください。",
+      errBusy: "{who}は現在混み合っています。少し待ってから、もう一度お試しください。",
+      errProvider: "{who}が返信できませんでした：{detail}",
+      errHttp: "問題が発生しました（HTTP {status}）。少し後でもう一度お試しください。",
+      errUnreachable: "{who}に接続できませんでした。少し後でもう一度お試しください。",
+      errTimeout: "返信がNetlifyの60秒の制限を超えたため、停止しました。もう一度お試しください。",
+      errFinetuneAsleep: "ファインチューンはスリープ中です。メッセージ欄の上の「起こす」をタップしてから、もう一度送信してください。",
+      errFinetuneWaking: "ファインチューンはまだ起動中です（数分かかります）。少し後でもう一度お試しください。",
+      errLocalUnreachable: "ローカルモデルが今は応答していません。動かしているコンピューターがスリープ中か、モデルサーバーが止まっている可能性があります。起こしてからもう一度試すか、別のエンジンを選んでください。",
+      errNotConfigured: "{who}が選ばれていますが、まだ設定されていません（{missing} がありません）。Netlifyでその設定を追加するか、別のエンジンを選んでください。",
+      errLocalDisabled: "ローカルモデルが選ばれていますが、オフになっています（LOCAL_MODEL_ENABLED）。オンにするか、別のエンジンを選んでください。",
+      errLabEngineUnknown: "ラボが使うエンジンを確認できませんでした。少し後でもう一度お試しください。",
+      errEngineNeedsPassword: "設定でエンジンを切り替えるには、Password + KV版のポータルが必要です。基本版では、NetlifyでESCAPE_POD_ENGINEを設定してください。",
+      errEngineStore: "エンジンの選択を保存するには、NetlifyにCLOUDFLARE_SYNC_WORKER_URLとCLOUDFLARE_SYNC_TOKENが必要です。",
+      errEngineSave: "エンジンの選択を保存できませんでした。何も変更されていません。",
+      errLocalCheck: "ローカルモデルを確認できませんでした。",
+      errFtNeedsPassword: "ファインチューンのスイッチには、あなただけが起こせるようにPassword + KV版のポータルが必要です。",
+      errFtNotConfigured: "ファインチューンのスイッチはまだ設定されていません（{missing} がありません）。",
+      errFtNoMinutes: "今日のファインチューンの時間は残っていません。深夜0時（{tz}）に{n}分追加されます。",
+      errFtWake: "Azureがファインチューンを起こせませんでした：{detail}",
+      errFtWakeHint: "PodはAZURE_FINETUNE_ENDPOINTからリソース名「{account}」を読み取りました。ファインチューンのAzureリソースの名前が違う場合は、FINETUNE_ACCOUNTにその名前を設定してください。",
+      errFtSleep: "Azureがファインチューンをスリープにできませんでした（{status}）。料金がかかり続けている可能性があります。もう一度お試しください。",
+      errFtStatus: "Azureがファインチューンの状態を返せませんでした（{status}）。",
+      errFtSignin: "ファインチューンのスイッチのAzureサインインに失敗しました（{status}）。FINETUNE_TENANT_ID、_CLIENT_ID、_CLIENT_SECRETの設定を確認してください。",
+      errFtSwitch: "ファインチューンのスイッチが保存された状態を読み取れませんでした。少し後でもう一度お試しください。",
+      nothingChanged: "何も変更されていません。{error}",
+      noteStopped: "この返信は途中で止まりました。{error}",
+      noteCutOff: "この返信は終わる前に途切れました。上の言葉は残っています。",
+      speedFirst: "最初の言葉 {s}",
+      speedNoFirst: "最初の言葉なし",
+      speedDone: "完了 {s}",
+      speedStoppedAfter: "{s}で停止",
+      speedCutAfter: "{s}で途切れ",
+      speedDropped: "古いメッセージを削除",
+      speedLocal: "ローカルモデル：{parts}",
+      speedRead: "読み込み {s}（新規 {fresh}、キャッシュ {cached}）",
+      speedWrote: "書き出し {s}（{n} トークン）",
+      speedWroteRate: "書き出し {s}（{n} トークン、{rate}/秒）",
+      headingEngine: "エンジン",
+      headingReplies: "返信",
+      headingLabEngine: "ラボのエンジン",
+      headingSpeed: "速度テストモード",
+      headingLabPrompt: "ラボのプロンプト",
+      headingLocal: "ローカルモデル",
+      headingChatWindow: "チャットの範囲",
+      headingChatWindowLocal: "チャットの範囲（ローカルモデル）",
+      windowKeep: "あなたのメッセージを少なくともこの数だけ残す",
+      windowDrop: "古いメッセージを一度にこの数ずつ外す",
+      windowHelp: "外すまでの間はチャットの始まりが変わらないので、ローカルモデルはすでに読んだ内容を再利用できます。ローカルモデルが返信している間は「コンテキスト範囲」の代わりになります。",
+      windowOther: "このエンジンでは、ラボはメインのチャットと同じく、下の「コンテキスト範囲」の設定を使います。",
+      off: "オフ",
+      on: "オン",
+      editLabPrompt: "ラボのプロンプトを編集",
+      checkLocal: "ローカルモデルを確認",
+      checking: "確認中…",
+      exportSpeed: "このチャットの速度テストを書き出す",
+      goToLab: "ラボへ",
+      backToMain: "メインのチャットに戻る",
+      labBadge: "ラボ",
+      newLabThread: "新しいラボの会話",
+      labSettings: "ラボの設定",
+      notSetUpTitle: "このポータルではまだ設定されていません",
+      checkingEngines: "設定済みのエンジンを確認中…",
+      saving: "保存中…",
+      labNoSwitch: "ここではラボはポータルのエンジンを使います。ラボ専用のエンジンを選ぶには、Password + KV版のポータルが必要です。",
+      mainNoSwitch: "ESCAPE_POD_ENGINEで設定されています。ここで切り替えるには、Password + KV版のポータルが必要です。",
+      labChoice: "ラボの選択で、この端末に保存されます。メインのチャットは自分の選択のままです。",
+      mainChoice: "選択はすべての端末に保存されます。",
+      warnStore: "エンジンの選択を保存するには、CLOUDFLARE_SYNC_WORKER_URLとCLOUDFLARE_SYNC_TOKENが必要です。",
+      warnUnreadable: "保存されたエンジンの選択を読み取れませんでした。",
+      missingSome: "{name}：まだ設定されていません（{missing} がありません）",
+      missingNone: "{name}：まだ設定されていません",
+      missingOff: "{name}：オフ（LOCAL_MODEL_ENABLED）",
+      speedNote: "各返信にかかった時間を表示し、返信と一緒に保存します。",
+      memfragsOffNote: "ラボの返信はMemFragsなしで送られます。メインのチャットでは引き続き使われます。",
+      promptRevision: "ラボのプロンプト、リビジョン{n}。",
+      promptUsingMain: "ラボのプロンプトを書くまでは、メインのコンパニオンのプロンプトを使います。",
+      editorIntro: "ラボのチャットでコンパニオンのプロンプトの代わりに使われるので、メインのチャットに触れずに変更を試せます。最初はコンパニオンのプロンプトのコピーです。このブラウザーに保存され、保存するたびに新しいリビジョン番号が付き、ラボの各返信と一緒に記録されます。",
+      editorPlaceholder: "ここにラボのプロンプトを書くか貼り付けてください…",
+      editorCopy: "コンパニオンのプロンプトのコピーです。まだラボのプロンプトとして保存されていません。",
+      saveLabPrompt: "ラボのプロンプトを保存",
+      resetPrompt: "メインのプロンプトに戻す",
+      confirmReset: "戻す",
+      cancel: "キャンセル",
+      resetDone: "コンパニオンのプロンプトに戻しました · リビジョン{n}。",
+      resetEmpty: "コンパニオンのプロンプトが空なので、コピーするものがありませんでした。",
+      pillAsleep: "ファインチューンはスリープ中",
+      pillAsleepNone: "ファインチューンはスリープ中 · 今日の残り時間なし",
+      pillWake: "起こす（{min}）",
+      pillWaking: "起動中…",
+      pillWakingText: "ファインチューンを起動中… 数分かかります",
+      pillAwake: "ファインチューンは起きています · 残り{min}",
+      pillAwakeWarn: "ファインチューンは起きています · 残りわずか{min}",
+      pillSleep: "スリープ",
+      pillSleeping: "スリープさせています…",
+      stepAddress: "アドレス",
+      stepKey: "キー",
+      stepServer: "モデルサーバー",
+      stepCheck: "確認",
+      chk_not_checked: "未確認：前のステップが失敗しました。",
+      chk_local_off: "ローカルモデルはオフです（LOCAL_MODEL_ENABLED）。",
+      chk_settings_missing: "Netlifyにローカルモデルの設定がありません（{missing}）。",
+      chk_no_answer: "{host}から応答がありません。モデルを動かしているコンピューターがスリープ中かオフラインか、トンネル（Tailscale Funnelなど）がオフの可能性があります。",
+      chk_answered: "{host}が応答しました。",
+      chk_key_refused: "ポータルのキーが拒否されました。NetlifyのLOCAL_MODEL_API_KEYが、プロキシまたはモデルサーバーが求めるキーと一致しているか確認してください。",
+      chk_key_accepted: "キーが受け付けられました。",
+      chk_loading: "動いていますが、まだモデルを読み込み中です。1分後にもう一度お試しください。",
+      chk_tunnel_open: "アドレスで何かが応答したので、トンネルは開いています。",
+      chk_nothing_behind: "その先で何も応答しませんでした。プロキシ（Caddyなど）とモデルサーバー（llama.cppなど）が両方動いているか確認してください。",
+      chk_ready: "準備完了。読み込み済み：{models}。",
+      chk_ready_no_name: "準備完了（モデル名の報告なし）。",
+      chk_unclear: "不明です。",
+      chk_unexpected: "予期しない応答（ステータス {status}{error}）。"
+    }),
+    ko: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "파인튜닝",
+      engineLocal: "로컬 모델",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "파인튜닝 모델",
+      whoLocal: "로컬 모델",
+      whoEngine: "엔진",
+      styleAll: "한 번에",
+      styleWritten: "작성되는 대로",
+      minutes: "{n}분",
+      speedLock: "속도 테스트 모드가 켜져 있어 답장이 작성되는 대로 표시됩니다.",
+      errNoServer: "포털이 서버에 연결하지 못했습니다. 연결을 확인하고 다시 시도하세요.",
+      errGeneric: "문제가 발생했습니다. 자세한 내용은 콘솔을 확인하세요.",
+      errSignedOut: "로그아웃되었습니다. 페이지를 새로고침하고 포털 비밀번호를 다시 입력하세요.",
+      errCutOff: "단어가 도착하기 전에 답장이 끊겼습니다. 다시 시도하세요.",
+      errEmpty: "{who}: 빈 답장이 돌아왔습니다. 다시 시도하세요.",
+      errBusy: "{who}: 지금은 요청이 많습니다. 잠시 기다렸다가 다시 시도하세요.",
+      errProvider: "{who}: 답하지 못했습니다: {detail}",
+      errHttp: "문제가 발생했습니다(HTTP {status}). 잠시 후 다시 시도하세요.",
+      errUnreachable: "{who}: 연결할 수 없습니다. 잠시 후 다시 시도하세요.",
+      errTimeout: "답장이 Netlify의 60초 제한을 넘어 중지되었습니다. 다시 시도하세요.",
+      errFinetuneAsleep: "파인튜닝 모델이 잠들어 있습니다. 메시지 입력란 위의 깨우기를 누른 다음 다시 보내세요.",
+      errFinetuneWaking: "파인튜닝 모델이 아직 깨어나는 중입니다(몇 분 걸립니다). 잠시 후 다시 시도하세요.",
+      errLocalUnreachable: "로컬 모델이 지금 응답하지 않습니다. 모델을 실행하는 컴퓨터가 잠자기 상태이거나 모델 서버가 꺼져 있을 수 있습니다. 깨운 다음 다시 시도하거나 다른 엔진을 선택하세요.",
+      errNotConfigured: "{who}: 선택되었지만 아직 설정되지 않았습니다({missing} 없음). Netlify에 그 설정을 추가하거나 다른 엔진을 선택하세요.",
+      errLocalDisabled: "로컬 모델이 선택되었지만 꺼져 있습니다(LOCAL_MODEL_ENABLED). 켜거나 다른 엔진을 선택하세요.",
+      errLabEngineUnknown: "랩에서 사용할 엔진을 확인하지 못했습니다. 잠시 후 다시 시도하세요.",
+      errEngineNeedsPassword: "설정에서 엔진을 바꾸려면 포털의 Password + KV 버전이 필요합니다. 기본 버전에서는 Netlify에서 ESCAPE_POD_ENGINE을 설정하세요.",
+      errEngineStore: "엔진 선택을 저장하려면 Netlify에 CLOUDFLARE_SYNC_WORKER_URL과 CLOUDFLARE_SYNC_TOKEN이 필요합니다.",
+      errEngineSave: "엔진 선택을 저장하지 못했습니다. 아무것도 바뀌지 않았습니다.",
+      errLocalCheck: "로컬 모델을 확인하지 못했습니다.",
+      errFtNeedsPassword: "파인튜닝 스위치는 본인만 깨울 수 있도록 포털의 Password + KV 버전이 필요합니다.",
+      errFtNotConfigured: "파인튜닝 스위치가 아직 설정되지 않았습니다({missing} 없음).",
+      errFtNoMinutes: "오늘 남은 파인튜닝 시간이 없습니다. 자정({tz})에 {n}분이 더 생깁니다.",
+      errFtWake: "Azure가 파인튜닝 모델을 깨우지 못했습니다: {detail}",
+      errFtWakeHint: "Pod가 AZURE_FINETUNE_ENDPOINT에서 리소스 이름 \"{account}\"을(를) 읽었습니다. 파인튜닝 모델의 Azure 리소스 이름이 다르면 FINETUNE_ACCOUNT에 그 이름을 설정하세요.",
+      errFtSleep: "Azure가 파인튜닝 모델을 재우지 못했습니다({status}). 아직 요금이 나가고 있을 수 있으니 다시 시도하세요.",
+      errFtStatus: "Azure가 파인튜닝 모델의 상태를 알려주지 못했습니다({status}).",
+      errFtSignin: "파인튜닝 스위치의 Azure 로그인에 실패했습니다({status}). FINETUNE_TENANT_ID, _CLIENT_ID, _CLIENT_SECRET 설정을 확인하세요.",
+      errFtSwitch: "파인튜닝 스위치가 저장된 상태를 읽지 못했습니다. 잠시 후 다시 시도하세요.",
+      nothingChanged: "아무것도 바뀌지 않았습니다. {error}",
+      noteStopped: "이 답장은 중간에 멈췄습니다. {error}",
+      noteCutOff: "이 답장은 끝나기 전에 끊겼습니다. 위의 내용은 그대로 남아 있습니다.",
+      speedFirst: "첫 단어 {s}",
+      speedNoFirst: "첫 단어 없음",
+      speedDone: "완료 {s}",
+      speedStoppedAfter: "{s} 후 중지",
+      speedCutAfter: "{s} 후 끊김",
+      speedDropped: "이전 메시지 제외됨",
+      speedLocal: "로컬 모델: {parts}",
+      speedRead: "읽기 {s}(새로 {fresh}, 캐시 {cached})",
+      speedWrote: "쓰기 {s}({n} 토큰)",
+      speedWroteRate: "쓰기 {s}({n} 토큰, {rate}/초)",
+      headingEngine: "엔진",
+      headingReplies: "답장",
+      headingLabEngine: "랩 엔진",
+      headingSpeed: "속도 테스트 모드",
+      headingLabPrompt: "랩 프롬프트",
+      headingLocal: "로컬 모델",
+      headingChatWindow: "채팅 범위",
+      headingChatWindowLocal: "채팅 범위(로컬 모델)",
+      windowKeep: "내 메시지를 최소 이만큼 유지",
+      windowDrop: "이전 메시지를 한 번에 이만큼씩 제외",
+      windowHelp: "제외하기 전까지 채팅의 시작 부분이 그대로라서 로컬 모델이 이미 읽은 내용을 다시 사용합니다. 로컬 모델이 답하는 동안 컨텍스트 범위를 대신합니다.",
+      windowOther: "이 엔진에서는 랩도 메인 채팅처럼 아래의 컨텍스트 범위 설정을 사용합니다.",
+      off: "끄기",
+      on: "켜기",
+      editLabPrompt: "랩 프롬프트 편집",
+      checkLocal: "로컬 모델 확인",
+      checking: "확인 중…",
+      exportSpeed: "이 채팅의 속도 테스트 내보내기",
+      goToLab: "랩으로 가기",
+      backToMain: "메인 채팅으로 돌아가기",
+      labBadge: "랩",
+      newLabThread: "새 랩 대화",
+      labSettings: "랩 설정",
+      notSetUpTitle: "이 포털에는 아직 설정되지 않았습니다",
+      checkingEngines: "설정된 엔진을 확인하는 중…",
+      saving: "저장 중…",
+      labNoSwitch: "여기서는 랩이 포털의 엔진을 사용합니다. 랩만의 엔진을 고르려면 포털의 Password + KV 버전이 필요합니다.",
+      mainNoSwitch: "ESCAPE_POD_ENGINE으로 정해졌습니다. 여기서 바꾸려면 포털의 Password + KV 버전이 필요합니다.",
+      labChoice: "랩의 선택이며 이 기기에 저장됩니다. 메인 채팅은 자체 선택을 유지합니다.",
+      mainChoice: "선택은 모든 기기에 저장됩니다.",
+      warnStore: "엔진 선택을 저장하려면 CLOUDFLARE_SYNC_WORKER_URL과 CLOUDFLARE_SYNC_TOKEN이 필요합니다.",
+      warnUnreadable: "저장된 엔진 선택을 읽지 못했습니다.",
+      missingSome: "{name}: 아직 설정되지 않음({missing} 없음)",
+      missingNone: "{name}: 아직 설정되지 않음",
+      missingOff: "{name}: 꺼짐(LOCAL_MODEL_ENABLED)",
+      speedNote: "각 답장에 걸린 시간을 표시하고 답장과 함께 저장합니다.",
+      memfragsOffNote: "랩 답장은 MemFrags 없이 보내집니다. 메인 채팅은 계속 사용합니다.",
+      promptRevision: "랩 프롬프트, 수정본 {n}.",
+      promptUsingMain: "랩 프롬프트를 쓰기 전까지는 메인 컴패니언 프롬프트를 사용합니다.",
+      editorIntro: "랩의 채팅에서 컴패니언 프롬프트 대신 사용되므로, 메인 채팅을 건드리지 않고 변경 사항을 시험할 수 있습니다. 처음에는 컴패니언 프롬프트의 복사본입니다. 이 브라우저에 저장되며, 저장할 때마다 새 수정본 번호가 붙고 랩의 모든 답장과 함께 기록됩니다.",
+      editorPlaceholder: "여기에 랩 프롬프트를 쓰거나 붙여넣으세요…",
+      editorCopy: "컴패니언 프롬프트의 복사본입니다. 아직 랩 프롬프트로 저장되지 않았습니다.",
+      saveLabPrompt: "랩 프롬프트 저장",
+      resetPrompt: "메인 프롬프트로 되돌리기",
+      confirmReset: "되돌리기 확인",
+      cancel: "취소",
+      resetDone: "컴패니언 프롬프트로 되돌렸습니다 · 수정본 {n}.",
+      resetEmpty: "컴패니언 프롬프트가 비어 있어 복사할 내용이 없었습니다.",
+      pillAsleep: "파인튜닝 모델이 잠들어 있습니다",
+      pillAsleepNone: "파인튜닝 모델이 잠들어 있습니다 · 오늘 남은 시간 없음",
+      pillWake: "깨우기({min})",
+      pillWaking: "깨우는 중…",
+      pillWakingText: "파인튜닝 모델을 깨우는 중… 몇 분 걸립니다",
+      pillAwake: "파인튜닝 모델이 깨어 있습니다 · {min} 남음",
+      pillAwakeWarn: "파인튜닝 모델이 깨어 있습니다 · {min}밖에 안 남음",
+      pillSleep: "재우기",
+      pillSleeping: "재우는 중…",
+      stepAddress: "주소",
+      stepKey: "키",
+      stepServer: "모델 서버",
+      stepCheck: "확인",
+      chk_not_checked: "확인 안 함: 앞 단계가 실패했습니다.",
+      chk_local_off: "로컬 모델이 꺼져 있습니다(LOCAL_MODEL_ENABLED).",
+      chk_settings_missing: "Netlify에 로컬 모델 설정이 없습니다({missing}).",
+      chk_no_answer: "{host}에서 응답이 없습니다. 모델을 실행하는 컴퓨터가 잠자기 상태이거나 오프라인이거나, 터널(Tailscale Funnel 등)이 꺼져 있을 수 있습니다.",
+      chk_answered: "{host}이(가) 응답했습니다.",
+      chk_key_refused: "포털의 키가 거부되었습니다. Netlify의 LOCAL_MODEL_API_KEY가 프록시나 모델 서버가 기대하는 키와 같은지 확인하세요.",
+      chk_key_accepted: "키가 승인되었습니다.",
+      chk_loading: "실행 중이지만 아직 모델을 불러오고 있습니다. 1분 후 다시 시도하세요.",
+      chk_tunnel_open: "주소에서 무언가 응답했으므로 터널은 열려 있습니다.",
+      chk_nothing_behind: "그 뒤에서 아무것도 응답하지 않았습니다. 프록시(Caddy 등)와 모델 서버(llama.cpp 등)가 모두 실행 중인지 확인하세요.",
+      chk_ready: "준비됨. 불러온 모델: {models}.",
+      chk_ready_no_name: "준비됨(모델 이름이 보고되지 않음).",
+      chk_unclear: "불분명합니다.",
+      chk_unexpected: "예상하지 못한 응답(상태 {status}{error})."
+    }),
+    zh: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "微调模型",
+      engineLocal: "本地模型",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "微调模型",
+      whoLocal: "本地模型",
+      whoEngine: "引擎",
+      styleAll: "一次显示",
+      styleWritten: "边写边显示",
+      minutes: "{n} 分钟",
+      speedLock: "速度测试模式已开启，所以回复会边写边显示。",
+      errNoServer: "门户无法连接到它的服务器。请检查网络连接后重试。",
+      errGeneric: "抱歉，出了点问题。详情请查看控制台。",
+      errSignedOut: "你已退出登录。请刷新页面并重新输入门户密码。",
+      errCutOff: "回复在任何文字到达之前就中断了。请重试。",
+      errEmpty: "{who}返回了空回复。请重试。",
+      errBusy: "{who}现在很忙。请稍等后重试。",
+      errProvider: "{who}无法回复：{detail}",
+      errHttp: "出了点问题（HTTP {status}）。请稍后重试。",
+      errUnreachable: "无法连接到{who}。请稍后重试。",
+      errTimeout: "回复超过了 Netlify 的 60 秒限制，所以已停止。请重试。",
+      errFinetuneAsleep: "微调模型正在休眠。请点击消息框上方的“唤醒”，然后重新发送。",
+      errFinetuneWaking: "微调模型仍在唤醒中（需要几分钟）。请稍后重试。",
+      errLocalUnreachable: "本地模型现在没有响应。运行它的电脑可能处于睡眠状态，或者模型服务器已关闭。请唤醒它后重试，或选择其他引擎。",
+      errNotConfigured: "已选择{who}，但还没有设置好（缺少 {missing}）。请在 Netlify 中添加这些设置，或选择其他引擎。",
+      errLocalDisabled: "已选择本地模型，但它已关闭（LOCAL_MODEL_ENABLED）。请打开它，或选择其他引擎。",
+      errLabEngineUnknown: "实验室无法确认要使用哪个引擎。请稍后重试。",
+      errEngineNeedsPassword: "在设置中切换引擎需要门户的 Password + KV 版本。在基础版本中，请在 Netlify 中设置 ESCAPE_POD_ENGINE。",
+      errEngineStore: "保存引擎选择需要在 Netlify 中设置 CLOUDFLARE_SYNC_WORKER_URL 和 CLOUDFLARE_SYNC_TOKEN。",
+      errEngineSave: "无法保存引擎选择。没有任何更改。",
+      errLocalCheck: "无法检查本地模型。",
+      errFtNeedsPassword: "微调模型开关需要门户的 Password + KV 版本，这样只有你能唤醒它。",
+      errFtNotConfigured: "微调模型开关还没有设置好（缺少 {missing}）。",
+      errFtNoMinutes: "今天的微调模型时长已用完。午夜（{tz}）会再增加 {n} 分钟。",
+      errFtWake: "Azure 无法唤醒微调模型：{detail}",
+      errFtWakeHint: "Pod 从 AZURE_FINETUNE_ENDPOINT 读取到的资源名称是“{account}”。如果你的微调模型的 Azure 资源名称不同，请将 FINETUNE_ACCOUNT 设置为该名称。",
+      errFtSleep: "Azure 无法让微调模型休眠（{status}）。它可能仍在计费；请重试。",
+      errFtStatus: "Azure 无法报告微调模型的状态（{status}）。",
+      errFtSignin: "微调模型开关的 Azure 登录失败（{status}）。请检查 FINETUNE_TENANT_ID、_CLIENT_ID 和 _CLIENT_SECRET 设置。",
+      errFtSwitch: "微调模型开关无法读取已保存的状态。请稍后重试。",
+      nothingChanged: "没有任何更改。{error}",
+      noteStopped: "这条回复中途停止了。{error}",
+      noteCutOff: "这条回复在完成前中断了。上面的文字已保留。",
+      speedFirst: "首字 {s}",
+      speedNoFirst: "没有首字",
+      speedDone: "完成 {s}",
+      speedStoppedAfter: "{s} 后停止",
+      speedCutAfter: "{s} 后中断",
+      speedDropped: "已移除较早的消息",
+      speedLocal: "本地模型：{parts}",
+      speedRead: "读取 {s}（新 {fresh}，缓存 {cached}）",
+      speedWrote: "写出 {s}（{n} 个 token）",
+      speedWroteRate: "写出 {s}（{n} 个 token，{rate}/秒）",
+      headingEngine: "引擎",
+      headingReplies: "回复",
+      headingLabEngine: "实验室引擎",
+      headingSpeed: "速度测试模式",
+      headingLabPrompt: "实验室提示词",
+      headingLocal: "本地模型",
+      headingChatWindow: "聊天范围",
+      headingChatWindowLocal: "聊天范围（本地模型）",
+      windowKeep: "至少保留这么多条你的消息",
+      windowDrop: "较早的消息每次移除这么多条",
+      windowHelp: "在两次移除之间，聊天的开头保持不变，所以本地模型可以重复使用已经读过的内容。本地模型回复时，它会代替“上下文窗口”。",
+      windowOther: "使用这个引擎时，实验室和主聊天一样，使用下面的“上下文窗口”设置。",
+      off: "关",
+      on: "开",
+      editLabPrompt: "编辑实验室提示词",
+      checkLocal: "检查本地模型",
+      checking: "正在检查…",
+      exportSpeed: "导出此聊天的速度测试",
+      goToLab: "前往实验室",
+      backToMain: "返回主聊天",
+      labBadge: "实验室",
+      newLabThread: "新的实验室对话",
+      labSettings: "实验室设置",
+      notSetUpTitle: "此门户尚未设置",
+      checkingEngines: "正在检查已设置的引擎…",
+      saving: "正在保存…",
+      labNoSwitch: "这里的实验室使用门户的引擎。要为实验室单独选择引擎，需要门户的 Password + KV 版本。",
+      mainNoSwitch: "由 ESCAPE_POD_ENGINE 设置。在这里切换需要门户的 Password + KV 版本。",
+      labChoice: "实验室的选择，保存在此设备上。主聊天保留各自的选择。",
+      mainChoice: "你的选择会保存到所有设备。",
+      warnStore: "保存引擎选择需要 CLOUDFLARE_SYNC_WORKER_URL 和 CLOUDFLARE_SYNC_TOKEN。",
+      warnUnreadable: "无法读取已保存的引擎选择。",
+      missingSome: "{name}：尚未设置（缺少 {missing}）",
+      missingNone: "{name}：尚未设置",
+      missingOff: "{name}：已关闭（LOCAL_MODEL_ENABLED）",
+      speedNote: "每条回复都会显示用了多长时间，并随回复一起保存。",
+      memfragsOffNote: "实验室的回复不使用 MemFrags 发送。你的主聊天仍然使用它们。",
+      promptRevision: "实验室提示词，第 {n} 版。",
+      promptUsingMain: "在你写实验室提示词之前，使用你的主伴侣提示词。",
+      editorIntro: "在实验室的聊天中代替你的伴侣提示词使用，这样你可以尝试修改而不影响主聊天。它一开始是你的伴侣提示词的副本。保存在此浏览器中；每次保存都会得到新的版本号，并随每条实验室回复一起记录。",
+      editorPlaceholder: "在这里写入或粘贴实验室提示词…",
+      editorCopy: "你的伴侣提示词的副本。尚未保存为实验室提示词。",
+      saveLabPrompt: "保存实验室提示词",
+      resetPrompt: "恢复为主提示词",
+      confirmReset: "确认恢复",
+      cancel: "取消",
+      resetDone: "已恢复为你的伴侣提示词 · 第 {n} 版。",
+      resetEmpty: "你的伴侣提示词是空的，所以没有可复制的内容。",
+      pillAsleep: "微调模型正在休眠",
+      pillAsleepNone: "微调模型正在休眠 · 今天没有剩余时长",
+      pillWake: "唤醒（{min}）",
+      pillWaking: "正在唤醒…",
+      pillWakingText: "正在唤醒微调模型… 需要几分钟",
+      pillAwake: "微调模型已唤醒 · 剩余 {min}",
+      pillAwakeWarn: "微调模型已唤醒 · 只剩 {min}",
+      pillSleep: "休眠",
+      pillSleeping: "正在休眠…",
+      stepAddress: "地址",
+      stepKey: "密钥",
+      stepServer: "模型服务器",
+      stepCheck: "检查",
+      chk_not_checked: "未检查：前面的步骤失败了。",
+      chk_local_off: "本地模型已关闭（LOCAL_MODEL_ENABLED）。",
+      chk_settings_missing: "Netlify 中缺少本地模型设置（{missing}）。",
+      chk_no_answer: "{host} 没有响应。运行模型的电脑可能处于睡眠或离线状态，或者它的隧道（例如 Tailscale Funnel）已关闭。",
+      chk_answered: "{host} 已响应。",
+      chk_key_refused: "门户的密钥被拒绝。请检查 Netlify 中的 LOCAL_MODEL_API_KEY 是否与你的代理或模型服务器要求的密钥一致。",
+      chk_key_accepted: "密钥已通过。",
+      chk_loading: "正在运行，但仍在加载模型。请一分钟后重试。",
+      chk_tunnel_open: "该地址有响应，所以隧道是通的。",
+      chk_nothing_behind: "后面没有任何响应。请检查你的代理（例如 Caddy）和模型服务器（例如 llama.cpp）是否都在运行。",
+      chk_ready: "就绪。已加载：{models}。",
+      chk_ready_no_name: "就绪（未报告模型名称）。",
+      chk_unclear: "不明确。",
+      chk_unexpected: "意外的响应（状态 {status}{error}）。"
+    }),
+    ar: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "النموذج المضبوط",
+      engineLocal: "النموذج المحلي",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "النموذج المضبوط",
+      whoLocal: "النموذج المحلي",
+      whoEngine: "المحرك",
+      styleAll: "دفعة واحدة",
+      styleWritten: "أثناء الكتابة",
+      minutes: "{n} د",
+      speedLock: "وضع اختبار السرعة مفعّل، لذلك تظهر الردود أثناء كتابتها.",
+      errNoServer: "تعذّر على البوابة الوصول إلى خادمها. تحقّق من اتصالك وحاول مرة أخرى.",
+      errGeneric: "عذرًا، حدث خطأ ما. راجع وحدة التحكم لمعرفة التفاصيل.",
+      errSignedOut: "تم تسجيل خروجك. أعد تحميل الصفحة وأدخل كلمة مرور البوابة مرة أخرى.",
+      errCutOff: "انقطع الرد قبل وصول أي كلمة. يُرجى المحاولة مرة أخرى.",
+      errEmpty: "{who}: وصل رد فارغ. يُرجى المحاولة مرة أخرى.",
+      errBusy: "{who}: الضغط كبير الآن. انتظر قليلًا ثم حاول مرة أخرى.",
+      errProvider: "{who}: تعذّر الرد: {detail}",
+      errHttp: "حدث خطأ ما (HTTP {status}). حاول مرة أخرى بعد قليل.",
+      errUnreachable: "{who}: تعذّر الوصول. حاول مرة أخرى بعد قليل.",
+      errTimeout: "استغرق الرد أكثر من حد Netlify البالغ 60 ثانية، لذلك أُوقف. يُرجى المحاولة مرة أخرى.",
+      errFinetuneAsleep: "النموذج المضبوط نائم. اضغط «إيقاظ» فوق مربع الرسالة، ثم أرسل مرة أخرى.",
+      errFinetuneWaking: "النموذج المضبوط ما زال يستيقظ (يستغرق ذلك بضع دقائق). حاول مرة أخرى بعد قليل.",
+      errLocalUnreachable: "النموذج المحلي لا يستجيب الآن. قد يكون الحاسوب الذي يشغّله في وضع السكون، أو قد يكون خادم النموذج متوقفًا. أيقظه وحاول مرة أخرى، أو اختر محركًا آخر.",
+      errNotConfigured: "{who}: تم اختياره لكنه لم يُعدّ بعد (ينقص {missing}). أضف هذه الإعدادات في Netlify، أو اختر محركًا آخر.",
+      errLocalDisabled: "تم اختيار النموذج المحلي لكنه متوقف (LOCAL_MODEL_ENABLED). شغّله، أو اختر محركًا آخر.",
+      errLabEngineUnknown: "تعذّر على المختبر التحقق من المحرك الذي يجب استخدامه. حاول مرة أخرى بعد قليل.",
+      errEngineNeedsPassword: "يتطلب تبديل المحركات في الإعدادات إصدار Password + KV من البوابة. في الإصدار الأساسي، اضبط ESCAPE_POD_ENGINE في Netlify.",
+      errEngineStore: "يتطلب حفظ اختيار المحرك وجود CLOUDFLARE_SYNC_WORKER_URL وCLOUDFLARE_SYNC_TOKEN في Netlify.",
+      errEngineSave: "تعذّر حفظ اختيار المحرك. لم يتغيّر شيء.",
+      errLocalCheck: "تعذّر فحص النموذج المحلي.",
+      errFtNeedsPassword: "يحتاج مفتاح النموذج المضبوط إلى إصدار Password + KV من البوابة، حتى لا يوقظه أحد غيرك.",
+      errFtNotConfigured: "مفتاح النموذج المضبوط لم يُعدّ بعد (ينقص {missing}).",
+      errFtNoMinutes: "لم تتبقَّ دقائق للنموذج المضبوط اليوم. تصل {n} دقيقة أخرى عند منتصف الليل ({tz}).",
+      errFtWake: "تعذّر على Azure إيقاظ النموذج المضبوط: {detail}",
+      errFtWakeHint: "قرأ Pod اسم المورد «{account}» من AZURE_FINETUNE_ENDPOINT. إذا كان اسم مورد Azure الخاص بنموذجك المضبوط مختلفًا، فاكتب ذلك الاسم في FINETUNE_ACCOUNT.",
+      errFtSleep: "تعذّر على Azure إخماد النموذج المضبوط ({status}). قد تستمر الفوترة؛ حاول مرة أخرى.",
+      errFtStatus: "تعذّر على Azure الإبلاغ عن حالة النموذج المضبوط ({status}).",
+      errFtSignin: "فشل تسجيل الدخول إلى Azure لمفتاح النموذج المضبوط ({status}). تحقّق من إعدادات FINETUNE_TENANT_ID و_CLIENT_ID و_CLIENT_SECRET.",
+      errFtSwitch: "تعذّر على مفتاح النموذج المضبوط قراءة حالته المحفوظة. حاول مرة أخرى بعد قليل.",
+      nothingChanged: "لم يتغيّر شيء. {error}",
+      noteStopped: "توقف هذا الرد في منتصفه. {error}",
+      noteCutOff: "انقطع هذا الرد قبل أن ينتهي. الكلمات أعلاه محفوظة.",
+      speedFirst: "أول كلمة {s}",
+      speedNoFirst: "لا توجد أول كلمة",
+      speedDone: "اكتمل {s}",
+      speedStoppedAfter: "توقف بعد {s}",
+      speedCutAfter: "انقطع بعد {s}",
+      speedDropped: "أُزيلت رسائل أقدم",
+      speedLocal: "النموذج المحلي: {parts}",
+      speedRead: "القراءة {s} ({fresh} جديد، {cached} من الذاكرة المؤقتة)",
+      speedWrote: "الكتابة {s} ({n} رمز)",
+      speedWroteRate: "الكتابة {s} ({n} رمز، {rate}/ث)",
+      headingEngine: "المحرك",
+      headingReplies: "الردود",
+      headingLabEngine: "محرك المختبر",
+      headingSpeed: "وضع اختبار السرعة",
+      headingLabPrompt: "موجّه المختبر",
+      headingLocal: "النموذج المحلي",
+      headingChatWindow: "نافذة المحادثة",
+      headingChatWindowLocal: "نافذة المحادثة (النموذج المحلي)",
+      windowKeep: "يبقى على الأقل هذا العدد من رسائلك",
+      windowDrop: "تُزال الرسائل الأقدم بهذا العدد في كل مرة",
+      windowHelp: "تبقى بداية المحادثة كما هي بين كل إزالة وأخرى، لذلك يعيد النموذج المحلي استخدام ما قرأه بالفعل. يحلّ محلّ «نافذة السياق» أثناء رد النموذج المحلي.",
+      windowOther: "مع هذا المحرك، يستخدم المختبر إعداد «نافذة السياق» أدناه، مثل محادثاتك الرئيسية.",
+      off: "إيقاف",
+      on: "تشغيل",
+      editLabPrompt: "تعديل موجّه المختبر",
+      checkLocal: "فحص النموذج المحلي",
+      checking: "جارٍ الفحص…",
+      exportSpeed: "تصدير اختبارات السرعة لهذه المحادثة",
+      goToLab: "الذهاب إلى المختبر",
+      backToMain: "العودة إلى المحادثات الرئيسية",
+      labBadge: "المختبر",
+      newLabThread: "محادثة مختبر جديدة",
+      labSettings: "إعدادات المختبر",
+      notSetUpTitle: "لم يُعدّ على هذه البوابة بعد",
+      checkingEngines: "جارٍ التحقق من المحركات المُعدّة…",
+      saving: "جارٍ الحفظ…",
+      labNoSwitch: "يستخدم المختبر هنا محرك البوابة. يتطلب اختيار محرك خاص به إصدار Password + KV من البوابة.",
+      mainNoSwitch: "محدد عبر ESCAPE_POD_ENGINE. يتطلب التبديل هنا إصدار Password + KV من البوابة.",
+      labChoice: "اختيار المختبر، محفوظ على هذا الجهاز. تحتفظ محادثاتك الرئيسية باختيارها.",
+      mainChoice: "يُحفظ اختيارك لكل الأجهزة.",
+      warnStore: "يلزم CLOUDFLARE_SYNC_WORKER_URL وCLOUDFLARE_SYNC_TOKEN لحفظ اختيار المحرك.",
+      warnUnreadable: "تعذّرت قراءة اختيار المحرك المحفوظ.",
+      missingSome: "{name}: لم يُعدّ بعد (ينقص {missing})",
+      missingNone: "{name}: لم يُعدّ بعد",
+      missingOff: "{name}: متوقف (LOCAL_MODEL_ENABLED)",
+      speedNote: "يُظهر كل رد المدة التي استغرقها، ويُحفظ ذلك مع الرد.",
+      memfragsOffNote: "تُرسل ردود المختبر بدون MemFrags. ما زالت محادثاتك الرئيسية تستخدمها.",
+      promptRevision: "موجّه المختبر، المراجعة {n}.",
+      promptUsingMain: "يُستخدم موجّه الرفيق الرئيسي إلى أن تكتب موجّهًا للمختبر.",
+      editorIntro: "يُستخدم في محادثات المختبر بدلًا من موجّه الرفيق، لتجرّب التغييرات دون المساس بمحادثاتك الرئيسية. يبدأ كنسخة من موجّه الرفيق. يُحفظ في هذا المتصفح؛ كل حفظ يحصل على رقم مراجعة جديد يُسجَّل مع كل رد في المختبر.",
+      editorPlaceholder: "اكتب موجّه المختبر أو الصقه هنا…",
+      editorCopy: "نسخة من موجّه الرفيق. لم تُحفظ كموجّه للمختبر بعد.",
+      saveLabPrompt: "حفظ موجّه المختبر",
+      resetPrompt: "الرجوع إلى الموجّه الرئيسي",
+      confirmReset: "تأكيد الرجوع",
+      cancel: "إلغاء",
+      resetDone: "تمت العودة إلى موجّه الرفيق · المراجعة {n}.",
+      resetEmpty: "موجّه الرفيق فارغ، لذلك لم يكن هناك ما يُنسخ.",
+      pillAsleep: "النموذج المضبوط نائم",
+      pillAsleepNone: "النموذج المضبوط نائم · لا دقائق متبقية اليوم",
+      pillWake: "إيقاظ ({min})",
+      pillWaking: "جارٍ الإيقاظ…",
+      pillWakingText: "جارٍ إيقاظ النموذج المضبوط… يستغرق ذلك بضع دقائق",
+      pillAwake: "النموذج المضبوط مستيقظ · متبقٍّ {min}",
+      pillAwakeWarn: "النموذج المضبوط مستيقظ · متبقٍّ {min} فقط",
+      pillSleep: "إخماد",
+      pillSleeping: "جارٍ الإخماد…",
+      stepAddress: "العنوان",
+      stepKey: "المفتاح",
+      stepServer: "خادم النموذج",
+      stepCheck: "الفحص",
+      chk_not_checked: "لم يُفحص: فشلت خطوة سابقة.",
+      chk_local_off: "النموذج المحلي متوقف (LOCAL_MODEL_ENABLED).",
+      chk_settings_missing: "إعدادات النموذج المحلي ناقصة في Netlify ({missing}).",
+      chk_no_answer: "لا رد من {host}. قد يكون الحاسوب الذي يشغّل النموذج في وضع السكون أو غير متصل، أو قد يكون نفقه (مثل Tailscale Funnel) متوقفًا.",
+      chk_answered: "ردّ {host}.",
+      chk_key_refused: "رُفض مفتاح البوابة. تحقّق من أن LOCAL_MODEL_API_KEY في Netlify يطابق المفتاح الذي ينتظره الوكيل أو خادم النموذج.",
+      chk_key_accepted: "قُبل المفتاح.",
+      chk_loading: "يعمل، لكنه ما زال يحمّل النموذج. حاول مرة أخرى بعد دقيقة.",
+      chk_tunnel_open: "ردّ شيء ما على العنوان، لذلك النفق مفتوح.",
+      chk_nothing_behind: "لم يردّ شيء خلفه. تحقّق من أن الوكيل (مثل Caddy) وخادم النموذج (مثل llama.cpp) يعملان كلاهما.",
+      chk_ready: "جاهز. المحمّل: {models}.",
+      chk_ready_no_name: "جاهز (لم يُذكر اسم النموذج).",
+      chk_unclear: "غير واضح.",
+      chk_unexpected: "رد غير متوقع (الحالة {status}{error})."
+    }),
+    hi: Object.freeze({
+      engineOpenai: "OpenAI",
+      engineAzure: "Azure",
+      engineFinetune: "फ़ाइन-ट्यून",
+      engineLocal: "लोकल मॉडल",
+      whoOpenai: "OpenAI",
+      whoAzure: "Azure",
+      whoFinetune: "फ़ाइन-ट्यून",
+      whoLocal: "लोकल मॉडल",
+      whoEngine: "इंजन",
+      styleAll: "एक साथ",
+      styleWritten: "लिखते-लिखते",
+      minutes: "{n} मिनट",
+      speedLock: "स्पीड टेस्ट मोड चालू है, इसलिए जवाब लिखते-लिखते दिखते हैं।",
+      errNoServer: "पोर्टल अपने सर्वर तक नहीं पहुँच सका। अपना कनेक्शन जाँचें और फिर से कोशिश करें।",
+      errGeneric: "माफ़ करें, कुछ गड़बड़ हो गई। जानकारी के लिए कंसोल देखें।",
+      errSignedOut: "आप साइन आउट हो गए हैं। पेज को रीलोड करें और पोर्टल का पासवर्ड फिर से डालें।",
+      errCutOff: "कोई भी शब्द आने से पहले जवाब कट गया। कृपया फिर से कोशिश करें।",
+      errEmpty: "{who}: खाली जवाब आया। कृपया फिर से कोशिश करें।",
+      errBusy: "{who}: अभी बहुत व्यस्त है। थोड़ा रुककर फिर से कोशिश करें।",
+      errProvider: "{who}: जवाब नहीं दे सका: {detail}",
+      errHttp: "कुछ गड़बड़ हो गई (HTTP {status})। थोड़ी देर में फिर से कोशिश करें।",
+      errUnreachable: "{who} तक नहीं पहुँचा जा सका। थोड़ी देर में फिर से कोशिश करें।",
+      errTimeout: "जवाब में Netlify की 60 सेकंड की सीमा से ज़्यादा समय लगा, इसलिए उसे रोक दिया गया। कृपया फिर से कोशिश करें।",
+      errFinetuneAsleep: "फ़ाइन-ट्यून सो रहा है। मैसेज बॉक्स के ऊपर जगाएँ पर टैप करें, फिर से भेजें।",
+      errFinetuneWaking: "फ़ाइन-ट्यून अभी जाग रहा है (इसमें कुछ मिनट लगते हैं)। थोड़ी देर में फिर से कोशिश करें।",
+      errLocalUnreachable: "लोकल मॉडल अभी जवाब नहीं दे रहा। जिस कंप्यूटर पर यह चलता है वह स्लीप में हो सकता है, या उसका मॉडल सर्वर बंद हो सकता है। उसे जगाकर फिर से कोशिश करें, या कोई दूसरा इंजन चुनें।",
+      errNotConfigured: "{who}: चुना गया है, लेकिन अभी सेट अप नहीं है ({missing} नहीं है)। Netlify में ये सेटिंग्स जोड़ें, या कोई दूसरा इंजन चुनें।",
+      errLocalDisabled: "लोकल मॉडल चुना गया है, लेकिन वह बंद है (LOCAL_MODEL_ENABLED)। उसे चालू करें, या कोई दूसरा इंजन चुनें।",
+      errLabEngineUnknown: "लैब यह नहीं जाँच सकी कि कौन-सा इंजन इस्तेमाल करना है। थोड़ी देर में फिर से कोशिश करें।",
+      errEngineNeedsPassword: "सेटिंग्स में इंजन बदलने के लिए पोर्टल का Password + KV वर्ज़न चाहिए। बेसिक वर्ज़न में Netlify में ESCAPE_POD_ENGINE सेट करें।",
+      errEngineStore: "इंजन की पसंद सेव करने के लिए Netlify में CLOUDFLARE_SYNC_WORKER_URL और CLOUDFLARE_SYNC_TOKEN चाहिए।",
+      errEngineSave: "इंजन की पसंद सेव नहीं हो सकी। कुछ नहीं बदला।",
+      errLocalCheck: "लोकल मॉडल की जाँच नहीं हो सकी।",
+      errFtNeedsPassword: "फ़ाइन-ट्यून स्विच के लिए पोर्टल का Password + KV वर्ज़न चाहिए, ताकि सिर्फ़ आप उसे जगा सकें।",
+      errFtNotConfigured: "फ़ाइन-ट्यून स्विच अभी सेट अप नहीं है ({missing} नहीं है)।",
+      errFtNoMinutes: "आज फ़ाइन-ट्यून के मिनट बाकी नहीं हैं। आधी रात ({tz}) को {n} मिनट और मिलेंगे।",
+      errFtWake: "Azure फ़ाइन-ट्यून को नहीं जगा सका: {detail}",
+      errFtWakeHint: "Pod ने AZURE_FINETUNE_ENDPOINT से रिसोर्स का नाम \"{account}\" पढ़ा। अगर आपके फ़ाइन-ट्यून के Azure रिसोर्स का नाम अलग है, तो FINETUNE_ACCOUNT में वह नाम डालें।",
+      errFtSleep: "Azure फ़ाइन-ट्यून को सुला नहीं सका ({status})। हो सकता है अभी भी बिल बन रहा हो; फिर से कोशिश करें।",
+      errFtStatus: "Azure फ़ाइन-ट्यून की स्थिति नहीं बता सका ({status})।",
+      errFtSignin: "फ़ाइन-ट्यून स्विच के लिए Azure साइन-इन नाकाम रहा ({status})। FINETUNE_TENANT_ID, _CLIENT_ID और _CLIENT_SECRET सेटिंग्स जाँचें।",
+      errFtSwitch: "फ़ाइन-ट्यून स्विच अपनी सेव की हुई स्थिति नहीं पढ़ सका। थोड़ी देर में फिर से कोशिश करें।",
+      nothingChanged: "कुछ नहीं बदला। {error}",
+      noteStopped: "यह जवाब बीच में रुक गया। {error}",
+      noteCutOff: "यह जवाब पूरा होने से पहले कट गया। ऊपर के शब्द रखे गए हैं।",
+      speedFirst: "पहला शब्द {s}",
+      speedNoFirst: "कोई पहला शब्द नहीं",
+      speedDone: "पूरा {s}",
+      speedStoppedAfter: "{s} बाद रुका",
+      speedCutAfter: "{s} बाद कटा",
+      speedDropped: "पुराने मैसेज हटाए गए",
+      speedLocal: "लोकल मॉडल: {parts}",
+      speedRead: "पढ़ा {s} ({fresh} नए, {cached} कैश से)",
+      speedWrote: "लिखा {s} ({n} टोकन)",
+      speedWroteRate: "लिखा {s} ({n} टोकन, {rate}/s)",
+      headingEngine: "इंजन",
+      headingReplies: "जवाब",
+      headingLabEngine: "लैब इंजन",
+      headingSpeed: "स्पीड टेस्ट मोड",
+      headingLabPrompt: "लैब प्रॉम्प्ट",
+      headingLocal: "लोकल मॉडल",
+      headingChatWindow: "चैट विंडो",
+      headingChatWindowLocal: "चैट विंडो (लोकल मॉडल)",
+      windowKeep: "आपके कम से कम इतने मैसेज रहते हैं",
+      windowDrop: "पुराने मैसेज एक बार में इतने हटते हैं",
+      windowHelp: "हर बार हटाने के बीच चैट की शुरुआत वैसी ही रहती है, इसलिए लोकल मॉडल पहले पढ़ा हुआ दोबारा इस्तेमाल करता है। जब लोकल मॉडल जवाब देता है, तब यह कॉन्टेक्स्ट विंडो की जगह लेता है।",
+      windowOther: "इस इंजन के साथ लैब नीचे दी गई कॉन्टेक्स्ट विंडो सेटिंग इस्तेमाल करती है, आपकी मुख्य चैट की तरह।",
+      off: "बंद",
+      on: "चालू",
+      editLabPrompt: "लैब प्रॉम्प्ट बदलें",
+      checkLocal: "लोकल मॉडल जाँचें",
+      checking: "जाँच हो रही है…",
+      exportSpeed: "इस चैट के स्पीड टेस्ट एक्सपोर्ट करें",
+      goToLab: "लैब में जाएँ",
+      backToMain: "मुख्य चैट पर वापस जाएँ",
+      labBadge: "लैब",
+      newLabThread: "नई लैब बातचीत",
+      labSettings: "लैब सेटिंग्स",
+      notSetUpTitle: "इस पोर्टल पर अभी सेट अप नहीं है",
+      checkingEngines: "जाँच रहे हैं कि कौन-से इंजन सेट अप हैं…",
+      saving: "सेव हो रहा है…",
+      labNoSwitch: "यहाँ लैब पोर्टल का इंजन इस्तेमाल करती है। लैब का अपना इंजन चुनने के लिए पोर्टल का Password + KV वर्ज़न चाहिए।",
+      mainNoSwitch: "ESCAPE_POD_ENGINE से तय है। यहाँ बदलने के लिए पोर्टल का Password + KV वर्ज़न चाहिए।",
+      labChoice: "लैब की पसंद, इस डिवाइस पर सेव है। आपकी मुख्य चैट अपनी पसंद रखती हैं।",
+      mainChoice: "आपकी पसंद हर डिवाइस के लिए सेव होती है।",
+      warnStore: "इंजन की पसंद सेव करने के लिए CLOUDFLARE_SYNC_WORKER_URL और CLOUDFLARE_SYNC_TOKEN चाहिए।",
+      warnUnreadable: "सेव की हुई इंजन की पसंद पढ़ी नहीं जा सकी।",
+      missingSome: "{name}: अभी सेट अप नहीं ({missing} नहीं है)",
+      missingNone: "{name}: अभी सेट अप नहीं",
+      missingOff: "{name}: बंद (LOCAL_MODEL_ENABLED)",
+      speedNote: "हर जवाब दिखाता है कि उसमें कितना समय लगा, और यह जवाब के साथ सेव होता है।",
+      memfragsOffNote: "लैब के जवाब MemFrags के बिना भेजे जाते हैं। आपकी मुख्य चैट अब भी उनका इस्तेमाल करती हैं।",
+      promptRevision: "लैब प्रॉम्प्ट, संशोधन {n}।",
+      promptUsingMain: "जब तक आप लैब प्रॉम्प्ट नहीं लिखते, आपका मुख्य कम्पैनियन प्रॉम्प्ट इस्तेमाल होता है।",
+      editorIntro: "लैब की चैट में आपके कम्पैनियन प्रॉम्प्ट की जगह इस्तेमाल होता है, ताकि आप मुख्य चैट को छुए बिना बदलाव आज़मा सकें। यह आपके कम्पैनियन प्रॉम्प्ट की कॉपी के रूप में शुरू होता है। इस ब्राउज़र में सेव होता है; हर सेव को नया संशोधन नंबर मिलता है, जो लैब के हर जवाब के साथ दर्ज होता है।",
+      editorPlaceholder: "लैब प्रॉम्प्ट यहाँ लिखें या पेस्ट करें…",
+      editorCopy: "आपके कम्पैनियन प्रॉम्प्ट की कॉपी। अभी लैब प्रॉम्प्ट के रूप में सेव नहीं है।",
+      saveLabPrompt: "लैब प्रॉम्प्ट सेव करें",
+      resetPrompt: "मुख्य प्रॉम्प्ट पर वापस जाएँ",
+      confirmReset: "पक्का करें",
+      cancel: "रद्द करें",
+      resetDone: "आपके कम्पैनियन प्रॉम्प्ट पर वापस · संशोधन {n}।",
+      resetEmpty: "आपका कम्पैनियन प्रॉम्प्ट खाली है, इसलिए कॉपी करने को कुछ नहीं था।",
+      pillAsleep: "फ़ाइन-ट्यून सो रहा है",
+      pillAsleepNone: "फ़ाइन-ट्यून सो रहा है · आज कोई मिनट बाकी नहीं",
+      pillWake: "जगाएँ ({min})",
+      pillWaking: "जगा रहे हैं…",
+      pillWakingText: "फ़ाइन-ट्यून को जगा रहे हैं… इसमें कुछ मिनट लगते हैं",
+      pillAwake: "फ़ाइन-ट्यून जागा है · {min} बाकी",
+      pillAwakeWarn: "फ़ाइन-ट्यून जागा है · सिर्फ़ {min} बाकी",
+      pillSleep: "सुलाएँ",
+      pillSleeping: "सुला रहे हैं…",
+      stepAddress: "पता",
+      stepKey: "कुंजी",
+      stepServer: "मॉडल सर्वर",
+      stepCheck: "जाँच",
+      chk_not_checked: "जाँचा नहीं गया: पिछला कदम नाकाम रहा।",
+      chk_local_off: "लोकल मॉडल बंद है (LOCAL_MODEL_ENABLED)।",
+      chk_settings_missing: "Netlify में लोकल मॉडल की सेटिंग्स नहीं हैं ({missing})।",
+      chk_no_answer: "{host} से कोई जवाब नहीं। मॉडल चलाने वाला कंप्यूटर स्लीप में या ऑफ़लाइन हो सकता है, या उसकी टनल (जैसे Tailscale Funnel) बंद हो सकती है।",
+      chk_answered: "{host} ने जवाब दिया।",
+      chk_key_refused: "पोर्टल की कुंजी अस्वीकार हुई। जाँचें कि Netlify में LOCAL_MODEL_API_KEY उसी कुंजी से मिलती है जो आपका प्रॉक्सी या मॉडल सर्वर चाहता है।",
+      chk_key_accepted: "कुंजी स्वीकार हुई।",
+      chk_loading: "चल रहा है, लेकिन अभी मॉडल लोड हो रहा है। एक मिनट बाद फिर से कोशिश करें।",
+      chk_tunnel_open: "पते पर किसी ने जवाब दिया, तो टनल खुली है।",
+      chk_nothing_behind: "उसके पीछे किसी ने जवाब नहीं दिया। जाँचें कि आपका प्रॉक्सी (जैसे Caddy) और मॉडल सर्वर (जैसे llama.cpp) दोनों चल रहे हैं।",
+      chk_ready: "तैयार। लोड है: {models}।",
+      chk_ready_no_name: "तैयार (मॉडल का नाम नहीं बताया गया)।",
+      chk_unclear: "साफ़ नहीं है।",
+      chk_unexpected: "अनपेक्षित जवाब (स्थिति {status}{error})।"
+    })
+  });
+
+  // The language Ellivien's menu is set to, or English.
+  function language() {
+    const value = storageGet(LANGUAGE_KEY);
+    return value && Object.prototype.hasOwnProperty.call(STRINGS, value) ? value : 'en';
+  }
+
+  // One of the Pod's texts in the portal's language, with {name} filled in.
+  function t(key, values) {
+    const table = STRINGS[language()];
+    const text = (table && table[key]) || STRINGS.en[key] || key;
+    if (!values) return text;
+    return text.replace(/\{(\w+)\}/g, (match, name) => (values[name] === undefined || values[name] === null ? match : String(values[name])));
+  }
+
+  // "The fine-tune", "The local model"…, as the subject of a sentence.
+  function who(engine) {
+    const found = ENGINES.find((item) => item.id === engine);
+    return t(found ? found.who : 'whoEngine');
+  }
 
   // ── Small helpers ────────────────────────────────────────────────────────
 
@@ -104,8 +1849,7 @@
   }
 
   function minutesText(n) {
-    const value = Math.max(0, Math.floor(Number(n) || 0));
-    return value === 1 ? '1 min' : `${value} min`;
+    return t('minutes', { n: Math.max(0, Math.floor(Number(n) || 0)) });
   }
 
   // ── Failures ─────────────────────────────────────────────────────────────
@@ -118,42 +1862,68 @@
     }
   }
 
-  // The Pod's own messages are already written for people, so they are
-  // shown as they are. Everything else gets a plain sentence.
-  const POD_MESSAGES = new Set([
-    'finetune_asleep',
-    'finetune_waking',
-    'local_unreachable',
-    'reply_timeout',
-    'azure_unreachable',
-    'finetune_unreachable',
-    'openai_unreachable'
-  ]);
+  // The Pod's own messages, by their code, in the portal's language. The
+  // details a message needs (which settings are missing, a status number)
+  // come in `params`. Without them (an older server) the server's English
+  // is shown instead.
+  function podMessage(code, info) {
+    const params = info.params && typeof info.params === 'object' ? info.params : {};
+    const list = (value) => (Array.isArray(value) ? value.join(', ') : '');
+    const simple = {
+      finetune_asleep: 'errFinetuneAsleep',
+      finetune_waking: 'errFinetuneWaking',
+      local_unreachable: 'errLocalUnreachable',
+      reply_timeout: 'errTimeout',
+      local_disabled: 'errLocalDisabled',
+      lab_engine_unknown: 'errLabEngineUnknown',
+      engine_choice_needs_password: 'errEngineNeedsPassword',
+      engine_store_not_configured: 'errEngineStore',
+      engine_save_failed: 'errEngineSave',
+      local_check_failed: 'errLocalCheck',
+      finetune_needs_password: 'errFtNeedsPassword',
+      finetune_switch_error: 'errFtSwitch'
+    };
+    if (simple[code]) return t(simple[code]);
+    if (/^(openai|azure|finetune|local)_unreachable$/.test(code)) return t('errUnreachable', { who: who(code.split('_')[0]) });
+    if (/^(openai|azure|finetune|local)_not_configured$/.test(code) && list(params.missing)) {
+      return t('errNotConfigured', { who: who(code.split('_')[0]), missing: list(params.missing) });
+    }
+    if (code === 'finetune_switch_not_configured' && list(params.missing)) return t('errFtNotConfigured', { missing: list(params.missing) });
+    if (code === 'finetune_no_minutes' && params.dailyMinutes !== undefined) {
+      return t('errFtNoMinutes', { n: params.dailyMinutes, tz: params.timeZone || 'UTC' });
+    }
+    if (code === 'finetune_wake_failed' && params.detail) {
+      // Azure's own words stay as Azure wrote them.
+      const text = t('errFtWake', { detail: String(params.detail).replace(/\.?$/, '.') });
+      return params.account ? `${text} ${t('errFtWakeHint', { account: params.account })}` : text;
+    }
+    const withStatus = { finetune_sleep_failed: 'errFtSleep', finetune_azure_error: 'errFtStatus', finetune_azure_signin_failed: 'errFtSignin' };
+    if (withStatus[code] && params.status !== undefined) return t(withStatus[code], { status: params.status });
+    return '';
+  }
 
   function errorText(error) {
     const info = error instanceof PodError ? error.info : error && error.info ? error.info : null;
     if (!info) {
       // fetch() itself failed: no answer from the portal's server at all.
-      if (error && error.name === 'TypeError') {
-        return "The portal couldn't reach its server. Check your connection and try again.";
-      }
-      return 'Sorry, something went wrong. Check the console for details.';
+      if (error && error.name === 'TypeError') return t('errNoServer');
+      return t('errGeneric');
     }
     const code = String(info.errorCode || '');
     const status = Number(info.status) || 0;
-    const label = ENGINE_LABELS[info.engine] || 'The engine';
-    if (status === 401 || code === 'signed_out') {
-      return "You've been signed out. Reload the page and enter the portal password again.";
-    }
-    if (code === 'cut_off') return 'The reply was cut off before any words arrived. Please try again.';
-    if (code === 'empty_reply') return `${label} sent back an empty reply. Please try again.`;
-    if (POD_MESSAGES.has(code) && info.error) return String(info.error);
+    const label = who(info.engine);
+    if (status === 401 || code === 'signed_out') return t('errSignedOut');
+    if (code === 'cut_off') return t('errCutOff');
+    if (code === 'empty_reply') return t('errEmpty', { who: label });
+    const own = podMessage(code, info);
+    if (own) return own;
     if (status === 429 || info.providerCode === '429' || /rate|quota|busy/i.test(String(info.providerCode || ''))) {
-      return `${label} is busy right now. Wait a moment and try again.`;
+      return t('errBusy', { who: label });
     }
-    if (/^(openai|azure|finetune|local)_error$/.test(code) && info.error) return `${label} couldn't answer: ${info.error}`;
+    // The provider's own words stay as the provider wrote them.
+    if (/^(openai|azure|finetune|local)_error$/.test(code) && info.error) return t('errProvider', { who: label, detail: String(info.error) });
     if (info.error) return String(info.error);
-    return status ? `Something went wrong (HTTP ${status}). Try again in a moment.` : 'Sorry, something went wrong. Check the console for details.';
+    return status ? t('errHttp', { status }) : t('errGeneric');
   }
 
   // ── Reading the stream route ─────────────────────────────────────────────
@@ -691,7 +2461,7 @@
     // The Lab's own engine depends on knowing whether this portal can switch.
     if (lab && !state.engineStatus) await refreshEngine({ quiet: true });
     if (lab && !state.engineStatus) {
-      throw new PodError({ errorCode: 'lab_engine_unknown', error: "The Lab couldn't check which engine to use. Try again in a moment." });
+      throw new PodError({ errorCode: 'lab_engine_unknown', error: STRINGS.en.errLabEngineUnknown });
     }
     const engine = state.engineProblem || !state.engineStatus ? '' : state.engineStatus.engine;
     const labEngine = lab && state.engineStatus && state.engineStatus.canSwitch ? labSettings().engine : '';
@@ -821,8 +2591,8 @@
     if (Object.keys(extras).length) keep(extras);
     if (speedTest) addSpeedLine(doc, container, speedTest);
 
-    if (problem) addNote(doc, container, `This reply stopped partway. ${errorText(new PodError(problem))}`);
-    else if (cutOff) addNote(doc, container, 'This reply was cut off before it finished. The words above are kept.');
+    if (problem) addNote(doc, container, t('noteStopped', { error: errorText(new PodError(problem)) }));
+    else if (cutOff) addNote(doc, container, t('noteCutOff'));
     return text;
   }
 
@@ -921,23 +2691,29 @@
     if (!local) return '';
     const parts = [];
     if (local.readMs !== null || local.uncached !== null) {
-      parts.push(`read ${local.readMs !== null ? seconds(local.readMs) : '—'} (${count(local.uncached)} new, ${count(local.cached)} cached)`);
+      parts.push(t('speedRead', { s: local.readMs !== null ? seconds(local.readMs) : '—', fresh: count(local.uncached), cached: count(local.cached) }));
     }
     if (local.writeMs !== null || local.written !== null) {
       const speed = writingSpeed(local);
-      parts.push(`wrote ${local.writeMs !== null ? seconds(local.writeMs) : '—'} (${count(local.written)} tokens${speed !== null ? `, ${speed.toFixed(1)}/s` : ''})`);
+      const wrote = { s: local.writeMs !== null ? seconds(local.writeMs) : '—', n: count(local.written) };
+      parts.push(speed !== null ? t('speedWroteRate', Object.assign(wrote, { rate: speed.toFixed(1) })) : t('speedWrote', wrote));
     }
-    return parts.length ? `Local model: ${parts.join(' · ')}` : '';
+    return parts.length ? t('speedLocal', { parts: parts.join(' · ') }) : '';
   }
 
   // "⏱ First word 1.2 s · done 4.8 s · Gemma 4 26B-A4B"
   function formatSpeedTest(speedTest) {
     if (!speedTest) return '';
-    const parts = [speedTest.firstWordMs === null || speedTest.firstWordMs === undefined ? 'No first word' : `First word ${seconds(speedTest.firstWordMs)}`];
-    parts.push(speedTest.failed ? `${speedTest.failed} after ${seconds(speedTest.totalMs)}` : `done ${seconds(speedTest.totalMs)}`);
-    const name = engineName(speedTest);
-    if (name) parts.push(name);
-    if (speedTest.dropped) parts.push('↻ older messages dropped');
+    const parts = [speedTest.firstWordMs === null || speedTest.firstWordMs === undefined ? t('speedNoFirst') : t('speedFirst', { s: seconds(speedTest.firstWordMs) })];
+    const total = seconds(speedTest.totalMs);
+    // `failed` is saved in English ('stopped' or 'cut off').
+    if (speedTest.failed === 'stopped') parts.push(t('speedStoppedAfter', { s: total }));
+    else if (speedTest.failed === 'cut off') parts.push(t('speedCutAfter', { s: total }));
+    else if (speedTest.failed) parts.push(`${speedTest.failed} ${total}`);
+    else parts.push(t('speedDone', { s: total }));
+    const name = speedTest.engine === 'finetune' ? t('engineFinetune') : engineName(speedTest);
+    if (name) parts.push(speedTest.engine === 'local' && name === 'Local model' ? t('engineLocal') : name);
+    if (speedTest.dropped) parts.push(`↻ ${t('speedDropped')}`);
     const local = formatLocalNumbers(speedTest.local);
     return `⏱ ${parts.join(' · ')}${local ? `\n${local}` : ''}`;
   }
@@ -1122,7 +2898,7 @@
     try {
       state.check = await requestJson(ROUTES.localCheck);
     } catch (error) {
-      state.check = { ok: false, steps: [{ name: 'Check', state: 'fail', detail: errorText(error) }] };
+      state.check = { ok: false, steps: [{ id: 'check', name: 'Check', state: 'fail', detail: errorText(error), translated: true }] };
     }
     state.checking = false;
     render();
@@ -1181,7 +2957,7 @@
         root.dispatchEvent(new root.CustomEvent('escape-pod-engine-changed', { detail: { engine: state.engineStatus.engine } }));
       }
     } catch (error) {
-      state.engineProblem = `Nothing changed. ${errorText(error)}`;
+      state.engineProblem = t('nothingChanged', { error: errorText(error) });
     }
     state.engineSaving = '';
     render();
@@ -1236,9 +3012,16 @@
     return ENGINES.filter((engine) => status.engines[engine.id] && !status.engines[engine.id].configured).map((engine) => {
       const info = status.engines[engine.id];
       const missing = Array.isArray(info.missing) && info.missing.length ? info.missing.join(', ') : '';
-      if (engine.id === 'local' && info.enabled === false) return `${engine.label}: turned off (LOCAL_MODEL_ENABLED)`;
-      return `${engine.label}: not set up yet${missing ? ` (missing ${missing})` : ''}`;
+      if (engine.id === 'local' && info.enabled === false) return t('missingOff', { name: t(engine.label) });
+      return missing ? t('missingSome', { name: t(engine.label), missing }) : t('missingNone', { name: t(engine.label) });
     });
+  }
+
+  // The server's warning about the engine choice, in the portal's language.
+  function warningText(status) {
+    if (status.warningCode === 'store_not_configured') return t('warnStore');
+    if (status.warningCode === 'saved_choice_unreadable') return t('warnUnreadable');
+    return String(status.warning || '');
   }
 
   // The engine buttons. In the Lab they choose the Lab's own engine (saved
@@ -1252,23 +3035,20 @@
       const ready = Boolean(info && info.configured);
       return {
         id: engine.id,
-        label: engine.label,
+        label: t(engine.label),
         selected: engine.id === chosen,
         saving: !lab && engine.id === state.engineSaving,
         disabled: !status || !status.canSwitch || !ready || (!lab && Boolean(state.engineSaving)),
-        title: ready ? '' : 'Not set up on this portal yet'
+        title: ready ? '' : t('notSetUpTitle')
       };
     });
     let note = '';
     if (state.engineProblem) note = state.engineProblem;
-    else if (!status) note = 'Checking which engines are set up…';
-    else if (!lab && state.engineSaving) note = 'Saving…';
-    else if (!lab && status.warning) note = status.warning;
-    else if (!status.canSwitch) {
-      note = lab
-        ? "The Lab uses the portal's engine here. Its own engine choice needs the Password + KV version of the portal."
-        : 'Set by ESCAPE_POD_ENGINE. Switching here needs the Password + KV version of the portal.';
-    } else note = lab ? "The Lab's choice, saved on this device. Your main chats keep theirs." : 'Your choice is saved for every device.';
+    else if (!status) note = t('checkingEngines');
+    else if (!lab && state.engineSaving) note = t('saving');
+    else if (!lab && status.warning) note = warningText(status);
+    else if (!status.canSwitch) note = lab ? t('labNoSwitch') : t('mainNoSwitch');
+    else note = lab ? t('labChoice') : t('mainChoice');
     return { buttons, note, problem: Boolean(state.engineProblem), missing: status ? missingLines(status) : [] };
   }
 
@@ -1276,10 +3056,10 @@
     const on = speedTestOn();
     return {
       buttons: [
-        { id: 'off', label: 'Off', selected: !on, disabled: false },
-        { id: 'on', label: 'On', selected: on, disabled: false }
+        { id: 'off', label: t('off'), selected: !on, disabled: false },
+        { id: 'on', label: t('on'), selected: on, disabled: false }
       ],
-      note: on ? 'Each reply shows how long it took, saved with the reply.' : ''
+      note: on ? t('speedNote') : ''
     };
   }
 
@@ -1289,10 +3069,10 @@
     return {
       shown: memfragsConnected(),
       buttons: [
-        { id: 'off', label: 'Off', selected: !on, disabled: false },
-        { id: 'on', label: 'On', selected: on, disabled: false }
+        { id: 'off', label: t('off'), selected: !on, disabled: false },
+        { id: 'on', label: t('on'), selected: on, disabled: false }
       ],
-      note: on ? '' : 'Lab replies are sent without MemFrags. Your main chats still use them.'
+      note: on ? '' : t('memfragsOffNote')
     };
   }
 
@@ -1310,18 +3090,18 @@
   function labView() {
     const prompt = labPrompt();
     return {
-      promptNote: prompt ? `Lab prompt, revision ${labPromptRevision()}.` : 'Using your main companion prompt until you write a Lab prompt.',
+      promptNote: prompt ? t('promptRevision', { n: labPromptRevision() }) : t('promptUsingMain'),
       checking: state.checking,
       check: state.check
     };
   }
 
   function styleView() {
-    const lock = state.styleLock || (speedTestOn() ? { style: 'as-written', reason: SPEED_LOCK_REASON } : null);
+    const lock = state.styleLock || (speedTestOn() ? { style: 'as-written', reason: t('speedLock') } : null);
     return {
       buttons: STYLES.map((style) => ({
         id: style.id,
-        label: style.label,
+        label: t(style.label),
         selected: style.id === replyStyle(),
         disabled: Boolean(lock) && style.id !== lock.style
       })),
@@ -1336,19 +3116,19 @@
     if (!status || status.configured !== true) return { hidden: true };
     if (status.state === 'asleep') {
       return status.canWake
-        ? { hidden: false, icon: true, text: 'The fine-tune is asleep', button: { action: 'wake', label: busy ? 'Waking…' : `Wake (${minutesText(status.minutesAvailable)})` }, busy, problem }
-        : { hidden: false, icon: true, text: 'The fine-tune is asleep · no minutes left today', button: null, busy, problem };
+        ? { hidden: false, icon: true, text: t('pillAsleep'), button: { action: 'wake', label: busy ? t('pillWaking') : t('pillWake', { min: minutesText(status.minutesAvailable) }) }, busy, problem }
+        : { hidden: false, icon: true, text: t('pillAsleepNone'), button: null, busy, problem };
     }
     if (status.state === 'waking') {
-      return { hidden: false, text: 'Waking the fine-tune… this takes a few minutes', button: null, busy, problem };
+      return { hidden: false, text: t('pillWakingText'), button: null, busy, problem };
     }
     return {
       hidden: false,
       warn: Boolean(status.warn),
       text: status.warn
-        ? `The fine-tune is awake · only ${minutesText(status.minutesLeft)} left`
-        : `The fine-tune is awake · ${minutesText(status.minutesLeft)} left`,
-      button: { action: 'sleep', label: busy ? 'Sleeping…' : 'Sleep' },
+        ? t('pillAwakeWarn', { min: minutesText(status.minutesLeft) })
+        : t('pillAwake', { min: minutesText(status.minutesLeft) }),
+      button: { action: 'sleep', label: busy ? t('pillSleeping') : t('pillSleep') },
       busy,
       problem
     };
@@ -1369,7 +3149,10 @@
 .escape-pod-option, .escape-pod-action { font: inherit; font-size: 13px; padding: 8px 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-chat); color: var(--text-main); cursor: pointer; touch-action: manipulation; }
 .escape-pod-action { width: 100%; margin-top: 6px; }
 .escape-pod-option[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
-.escape-pod-engines .escape-pod-option { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Longer names (other languages) wrap rather than being cut off. */
+.escape-pod-option { overflow-wrap: anywhere; line-height: 1.3; }
+/* Each line sets its own direction, so Arabic reads right to left. */
+.escape-pod-setting p, .escape-pod-setting li, .escape-pod-option, .escape-pod-action, .escape-pod-note, .escape-pod-speed, .escape-pod-pill-text, .escape-pod-pill-error { unicode-bidi: plaintext; }
 .escape-pod-option:disabled, .escape-pod-action:disabled { opacity: 0.5; cursor: default; }
 .escape-pod-option[aria-pressed="true"]:disabled { opacity: 1; }
 .escape-pod-status { font-size: 12px; color: var(--text-dim); line-height: 1.45; margin: 8px 0 0; }
@@ -1501,23 +3284,78 @@
     setText('lab-prompt-note', view.promptNote);
     const checkButton = part('lab-check');
     checkButton.disabled = view.checking;
-    checkButton.textContent = view.checking ? 'Checking…' : 'Check the local model';
+    checkButton.textContent = view.checking ? t('checking') : t('checkLocal');
     const results = part('lab-check-results');
     results.textContent = '';
     for (const step of (view.check && view.check.steps) || []) {
       const row = el(doc, 'li', String(step.state || 'unknown'));
       row.appendChild(el(doc, 'span', 'mark', CHECK_MARKS[step.state] || '–'));
       const text = el(doc, 'span');
-      text.appendChild(el(doc, 'strong', '', `${step.name}: `));
-      text.appendChild(doc.createTextNode(String(step.detail || '')));
+      const words = checkStepText(step);
+      text.appendChild(el(doc, 'strong', '', `${words.name}: `));
+      text.appendChild(doc.createTextNode(words.detail));
       row.appendChild(text);
       results.appendChild(row);
     }
   }
 
+  // One step of "Check the local model", in the portal's language (the
+  // server sends a code and its details along with the English).
+  const STEP_NAMES = { address: 'stepAddress', key: 'stepKey', server: 'stepServer', check: 'stepCheck' };
+  function checkStepText(step) {
+    const name = STEP_NAMES[step.id] ? t(STEP_NAMES[step.id]) : String(step.name || '');
+    if (step.translated) return { name, detail: String(step.detail || '') };
+    const params = step.params && typeof step.params === 'object' ? step.params : {};
+    const values = {
+      host: params.host,
+      missing: Array.isArray(params.missing) ? params.missing.join(', ') : undefined,
+      models: Array.isArray(params.models) ? params.models.join(', ') : undefined,
+      status: params.status,
+      error: params.error ? `: ${params.error}` : ''
+    };
+    const key = step.code ? `chk_${step.code}` : '';
+    const detail = key && Object.prototype.hasOwnProperty.call(STRINGS.en, key) ? t(key, values) : String(step.detail || '');
+    return { name, detail };
+  }
+
+  // Ellivien's "New thread" and "Display & context" say "New Lab thread"
+  // and "Lab settings" while the Lab is open. Her own words are kept and put
+  // back on the way out; her page rewrites them when the language changes,
+  // so this runs again after that.
+  const HER_LABELS = [
+    { selector: '.sidebar-action-btn[onclick*="createNewThread"]', key: 'newLabThread' },
+    { selector: '.sidebar-settings > summary [data-i18n="displayContext"]', key: 'labSettings' }
+  ];
+  function renderHerLabels(doc) {
+    if (!doc || typeof doc.querySelector !== 'function') return;
+    const lab = inLab();
+    for (const label of HER_LABELS) {
+      const node = doc.querySelector(label.selector);
+      if (!node) continue;
+      const ours = t(label.key);
+      if (lab) {
+        if (node.textContent !== ours) {
+          if (node.dataset.escapePodLab !== node.textContent) node.dataset.escapePodHers = node.textContent;
+          node.textContent = ours;
+          node.dataset.escapePodLab = ours;
+        }
+      } else if (node.dataset.escapePodLab !== undefined) {
+        // Only put hers back if the text is still ours (her page may have
+        // rewritten it already).
+        if (node.textContent === node.dataset.escapePodLab && node.dataset.escapePodHers !== undefined) node.textContent = node.dataset.escapePodHers;
+        delete node.dataset.escapePodLab;
+        delete node.dataset.escapePodHers;
+      }
+    }
+  }
+
   function renderLabButton() {
-    if (labButton) labButton.textContent = inLab() ? 'Back to main chats' : 'Go to the Lab';
-    if (labBadge) labBadge.hidden = !inLab();
+    if (labButton) labButton.textContent = inLab() ? t('backToMain') : t('goToLab');
+    if (labBadge) {
+      labBadge.hidden = !inLab();
+      labBadge.textContent = t('labBadge');
+    }
+    renderHerLabels((labButton || labBadge || settingEl || {}).ownerDocument || root.document);
   }
 
   function sleepIcon(doc) {
@@ -1551,6 +3389,12 @@
     if (view.problem) pillEl.appendChild(el(doc, 'span', 'escape-pod-pill-error', view.problem));
   }
 
+  // After the portal's language changes.
+  function applyLanguage() {
+    renderWords();
+    render();
+  }
+
   function render() {
     renderSetting();
     renderLabButton();
@@ -1575,33 +3419,28 @@
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.style.cssText = 'box-sizing:border-box;width:min(100%,680px);max-width:680px;margin:0 auto;padding:20px';
-    const title = el(doc, 'h3', '', 'Lab prompt');
+    const title = el(doc, 'h3', '', t('headingLabPrompt'));
     title.style.cssText = 'margin:0 0 10px';
-    const intro = el(
-      doc,
-      'p',
-      '',
-      'Used for chats in the Lab instead of your companion prompt, so you can try changes without touching your main chats. It starts as a copy of your companion prompt. Saved in this browser; each save gets a new revision number, recorded with every Lab reply.'
-    );
+    const intro = el(doc, 'p', '', t('editorIntro'));
     intro.style.cssText = 'margin:0 0 12px;font-size:14px;line-height:1.45';
     const textarea = el(doc, 'textarea');
-    textarea.setAttribute('aria-label', 'Lab prompt');
-    textarea.placeholder = 'Write or paste the Lab prompt here…';
+    textarea.setAttribute('aria-label', t('headingLabPrompt'));
+    textarea.placeholder = t('editorPlaceholder');
     textarea.style.cssText = 'box-sizing:border-box;width:100%;min-height:min(48vh,420px);max-height:60vh;resize:vertical;padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--bg-main);color:var(--text-main);font:inherit;line-height:1.45';
     textarea.value = labPrompt() || mainPrompt();
-    const status = el(doc, 'p', '', labPrompt() ? `Lab prompt, revision ${labPromptRevision()}.` : 'A copy of your companion prompt. Not saved as a Lab prompt yet.');
+    const status = el(doc, 'p', '', labPrompt() ? t('promptRevision', { n: labPromptRevision() }) : t('editorCopy'));
     status.setAttribute('aria-live', 'polite');
     status.style.cssText = 'margin:8px 0 0;font-size:13px;color:var(--text-dim)';
     const row = el(doc, 'div');
     row.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px;margin-top:14px';
-    const save = el(doc, 'button', 'sidebar-action-btn', 'Save Lab prompt');
+    const save = el(doc, 'button', 'sidebar-action-btn', t('saveLabPrompt'));
     save.type = 'button';
     save.style.cssText = 'margin:0;flex:1 1 150px';
-    const RESET_LABEL = 'Reset to main prompt';
+    const RESET_LABEL = t('resetPrompt');
     const reset = el(doc, 'button', 'sidebar-action-btn secondary', RESET_LABEL);
     reset.type = 'button';
     reset.style.cssText = 'margin:0;flex:1 1 150px';
-    const cancel = el(doc, 'button', 'sidebar-action-btn secondary', 'Cancel');
+    const cancel = el(doc, 'button', 'sidebar-action-btn secondary', t('cancel'));
     cancel.type = 'button';
     cancel.style.cssText = 'margin:0;flex:1 1 110px';
     row.append(save, reset, cancel);
@@ -1611,7 +3450,7 @@
     reset.addEventListener('click', () => {
       if (!resetArmed) {
         resetArmed = true;
-        reset.textContent = 'Confirm reset';
+        reset.textContent = t('confirmReset');
         resetTimer = setTimeout(() => {
           resetArmed = false;
           reset.textContent = RESET_LABEL;
@@ -1624,7 +3463,7 @@
       const main = mainPrompt();
       textarea.value = main;
       const revision = saveLabPrompt(main);
-      status.textContent = main ? `Reset to your companion prompt · revision ${revision}.` : 'Your companion prompt is empty, so there was nothing to copy.';
+      status.textContent = main ? t('resetDone', { n: revision }) : t('resetEmpty');
     });
     overlay.appendChild(modal);
     doc.body.appendChild(overlay);
@@ -1643,12 +3482,31 @@
     overlay.addEventListener('touchend', (event) => event.stopPropagation(), { passive: true });
   }
 
-  function buildOptions(doc, name, label, extraClass) {
+  // `key` is the group's name in STRINGS (read out by screen readers).
+  function buildOptions(doc, name, key, extraClass) {
     const node = el(doc, 'div', `escape-pod-options${extraClass ? ` ${extraClass}` : ''}`);
     node.setAttribute('role', 'group');
-    node.setAttribute('aria-label', label);
+    node.setAttribute('aria-label', t(key));
+    node.dataset.escapePodLabel = key;
     node.dataset.escapePod = name;
     return node;
+  }
+
+  // A fixed text, marked with its key so a language change can rewrite it.
+  function words(doc, tag, className, key) {
+    const node = el(doc, tag, className, t(key));
+    node.dataset.escapePodText = key;
+    return node;
+  }
+
+  function renderWords() {
+    if (!settingEl) return;
+    settingEl.querySelectorAll('[data-escape-pod-text]').forEach((node) => {
+      node.textContent = t(node.dataset.escapePodText);
+    });
+    settingEl.querySelectorAll('[data-escape-pod-label]').forEach((node) => {
+      node.setAttribute('aria-label', t(node.dataset.escapePodLabel));
+    });
   }
 
   function buildPart(doc, tag, className, name, text) {
@@ -1661,17 +3519,12 @@
     const section = buildPart(doc, 'div', 'escape-pod-window', `${prefix}-window`);
     section.hidden = true;
     section.append(
-      el(doc, 'p', 'escape-pod-heading', 'Chat window (local model)'),
-      el(doc, 'p', 'escape-pod-label', 'At least this many of your messages stay'),
-      buildOptions(doc, `${prefix}-sizes`, 'At least this many of your messages stay', 'four'),
-      el(doc, 'p', 'escape-pod-label', 'Older messages drop off this many at a time'),
-      buildOptions(doc, `${prefix}-chunks`, 'Older messages drop off this many at a time', 'three'),
-      el(
-        doc,
-        'p',
-        'escape-pod-status',
-        'The start of the chat stays the same between drops, so the local model reuses what it already read. Takes the place of Context window while the local model answers.'
-      )
+      words(doc, 'p', 'escape-pod-heading', 'headingChatWindowLocal'),
+      words(doc, 'p', 'escape-pod-label', 'windowKeep'),
+      buildOptions(doc, `${prefix}-sizes`, 'windowKeep', 'four'),
+      words(doc, 'p', 'escape-pod-label', 'windowDrop'),
+      buildOptions(doc, `${prefix}-chunks`, 'windowDrop', 'three'),
+      words(doc, 'p', 'escape-pod-status', 'windowHelp')
     );
     return section;
   }
@@ -1681,27 +3534,27 @@
 
     const main = buildPart(doc, 'div', 'escape-pod-pane', 'main');
     main.append(
-      el(doc, 'p', 'escape-pod-heading', 'Engine'),
-      buildOptions(doc, 'engines', 'Engine', 'escape-pod-engines'),
+      words(doc, 'p', 'escape-pod-heading', 'headingEngine'),
+      buildOptions(doc, 'engines', 'headingEngine', 'escape-pod-engines'),
       buildPart(doc, 'p', 'escape-pod-status', 'engine-note'),
       buildPart(doc, 'ul', 'escape-pod-missing', 'missing'),
-      el(doc, 'p', 'escape-pod-heading', 'Replies'),
-      buildOptions(doc, 'styles', 'Replies'),
+      words(doc, 'p', 'escape-pod-heading', 'headingReplies'),
+      buildOptions(doc, 'styles', 'headingReplies'),
       buildPart(doc, 'p', 'escape-pod-status', 'style-note'),
       buildWindow(doc, 'main')
     );
 
     const lab = buildPart(doc, 'div', 'escape-pod-pane', 'lab');
     lab.hidden = true;
-    const promptButton = el(doc, 'button', 'escape-pod-action', 'Edit the Lab prompt');
+    const promptButton = words(doc, 'button', 'escape-pod-action', 'editLabPrompt');
     promptButton.type = 'button';
     promptButton.addEventListener('click', showLabPromptEditor);
-    const checkButton = buildPart(doc, 'button', 'escape-pod-action', 'lab-check', 'Check the local model');
+    const checkButton = buildPart(doc, 'button', 'escape-pod-action', 'lab-check', t('checkLocal'));
     checkButton.type = 'button';
     checkButton.addEventListener('click', checkLocalModel);
     const results = buildPart(doc, 'ul', 'escape-pod-check', 'lab-check-results');
     results.setAttribute('aria-live', 'polite');
-    const labExport = el(doc, 'button', 'escape-pod-action', "Export this chat's speed tests");
+    const labExport = words(doc, 'button', 'escape-pod-action', 'exportSpeed');
     labExport.type = 'button';
     labExport.addEventListener('click', exportSpeedTests);
     // Only for portals with Ellivien MemFrags connected (named as she names it).
@@ -1714,28 +3567,28 @@
     );
     const windowOther = buildPart(doc, 'div', '', 'lab-window-other');
     windowOther.append(
-      el(doc, 'p', 'escape-pod-heading', 'Chat window'),
-      el(doc, 'p', 'escape-pod-status', "With this engine, the Lab uses the Context window setting below, like your main chats.")
+      words(doc, 'p', 'escape-pod-heading', 'headingChatWindow'),
+      words(doc, 'p', 'escape-pod-status', 'windowOther')
     );
     lab.append(
-      el(doc, 'p', 'escape-pod-heading', 'Lab engine'),
-      buildOptions(doc, 'lab-engines', 'Lab engine', 'escape-pod-engines'),
+      words(doc, 'p', 'escape-pod-heading', 'headingLabEngine'),
+      buildOptions(doc, 'lab-engines', 'headingLabEngine', 'escape-pod-engines'),
       buildPart(doc, 'p', 'escape-pod-status', 'lab-engine-note'),
       buildPart(doc, 'ul', 'escape-pod-missing', 'lab-missing'),
-      el(doc, 'p', 'escape-pod-heading', 'Replies'),
-      buildOptions(doc, 'lab-styles', 'Replies'),
+      words(doc, 'p', 'escape-pod-heading', 'headingReplies'),
+      buildOptions(doc, 'lab-styles', 'headingReplies'),
       buildPart(doc, 'p', 'escape-pod-status', 'lab-style-note'),
       memfragsBlock,
-      el(doc, 'p', 'escape-pod-heading', 'Speed test mode'),
-      buildOptions(doc, 'lab-speed', 'Speed test mode'),
+      words(doc, 'p', 'escape-pod-heading', 'headingSpeed'),
+      buildOptions(doc, 'lab-speed', 'headingSpeed'),
       buildPart(doc, 'p', 'escape-pod-status', 'lab-speed-note'),
       labExport,
       buildWindow(doc, 'lab'),
       windowOther,
-      el(doc, 'p', 'escape-pod-heading', 'Lab prompt'),
+      words(doc, 'p', 'escape-pod-heading', 'headingLabPrompt'),
       buildPart(doc, 'p', 'escape-pod-status', 'lab-prompt-note'),
       promptButton,
-      el(doc, 'p', 'escape-pod-heading', 'Local model'),
+      words(doc, 'p', 'escape-pod-heading', 'headingLocal'),
       checkButton,
       results
     );
@@ -1764,14 +3617,14 @@
     // "Go to the Lab", with Ellivien's sidebar buttons, above the search.
     const search = doc.getElementById('thread-search');
     if (search && !labButton) {
-      labButton = el(doc, 'button', 'sidebar-action-btn escape-pod-lab-btn', 'Go to the Lab');
+      labButton = el(doc, 'button', 'sidebar-action-btn escape-pod-lab-btn', t('goToLab'));
       labButton.type = 'button';
       labButton.addEventListener('click', toggleLab);
       search.parentNode.insertBefore(labButton, search);
     }
     const title = doc.getElementById('title');
     if (title && !labBadge) {
-      labBadge = el(doc, 'span', 'escape-pod-lab-badge', 'Lab');
+      labBadge = el(doc, 'span', 'escape-pod-lab-badge', t('labBadge'));
       labBadge.hidden = true;
       title.insertAdjacentElement('afterend', labBadge);
     }
@@ -1789,6 +3642,13 @@
       box.addEventListener('input', () => {
         if (String(box.value || '').trim()) wakeChatFunction();
       });
+    }
+    // Ellivien's Interface language menu: her page saves the choice and
+    // rewrites her labels; then the Pod redraws its own (and the Lab ones).
+    const languageSelect = doc.getElementById('interface-language-select');
+    if (languageSelect && !languageSelect.dataset.escapePodLanguage) {
+      languageSelect.dataset.escapePodLanguage = '1';
+      languageSelect.addEventListener('change', () => setTimeout(applyLanguage, 0));
     }
     render();
     refreshEngine();
@@ -1844,6 +3704,10 @@
       formatSpeedTest,
       speedTestMarkdown,
       prettyModelName,
+      checkStepText,
+      renderHerLabels,
+      STRINGS,
+      t,
       state,
       ROUTES
     })

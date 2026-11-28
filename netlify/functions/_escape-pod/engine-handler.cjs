@@ -31,6 +31,7 @@ function statusBody(setting, env, hooks = defaultHooks) {
     updatedAt: setting.updatedAt || null,
     canSwitch: setting.canSwitch === true,
     warning: setting.warning || '',
+    ...(setting.warningCode ? { warningCode: setting.warningCode } : {}),
     engines: available,
     memfrags: Boolean(hooks && hooks.memfrags === true)
   };

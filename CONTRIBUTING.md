@@ -15,8 +15,11 @@ Before opening a pull request:
    your computer.
 4. If a change affects installing, update `INSTALL-WITH-AI.md` and
    `integrations/ellivien-portal/README.md`.
-5. Keep the copyright, licence and attribution notices.
-6. Run `npm test` and include the result.
+5. New words on the page go in `STRINGS` in `src/browser/escape-pod.js`, in
+   all 13 of the portal's languages (`npm test` checks every one is there).
+   Corrections to a translation from native speakers are very welcome.
+6. Keep the copyright, licence and attribution notices.
+7. Run `npm test` and include the result.
 
 Bug reports help most with a made-up example: the engine, what you sent,
 what you expected and what happened, with any key or address removed.

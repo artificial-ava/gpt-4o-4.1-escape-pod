@@ -29,5 +29,10 @@ The first release.
   dropped older ones, and a Markdown export; and "Check the local model".
 - **Optional extras:** an "awake" notification through Ellivien PulseTap, and
   a connector for Ellivien MemFrags (with a MemFrags switch in the Lab).
+- **The portal's 13 languages:** everything the Pod shows (buttons, notes,
+  the fine-tune pill, errors and "Check the local model") follows Ellivien's
+  Interface language setting. Speed-test exports stay in English. In the Lab,
+  her "New thread" and "Display & context" read "New Lab thread" and "Lab
+  settings".
 - Guides: `INSTALL-WITH-AI.md`, the portal integration guide, the local-model
   guide and `.env.example`.

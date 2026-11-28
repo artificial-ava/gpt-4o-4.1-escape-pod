@@ -55,13 +55,16 @@ const AZURE_UNSUPPORTED_FIELDS = Object.freeze([
 // Request fields a local OpenAI-compatible server may not understand.
 const LOCAL_UNSUPPORTED_FIELDS = Object.freeze(['prompt_cache_key', 'prompt_cache_retention', 'store']);
 
+// `params` carries the details in a message (such as which settings are
+// missing), so the page can show it in the portal's chosen language.
 class EngineError extends Error {
-  constructor(code, message, statusCode = 500, engine = '') {
+  constructor(code, message, statusCode = 500, engine = '', params = null) {
     super(message);
     this.name = 'EngineError';
     this.code = code;
     this.statusCode = statusCode;
     this.engine = engine;
+    this.params = params;
   }
 }
 
@@ -336,7 +339,8 @@ function notConfigured(engine, label, missing) {
     `${engine}_not_configured`,
     `${label} is chosen, but it isn't set up yet (missing ${missing.join(', ')}). Add those settings in Netlify, or choose another engine.`,
     503,
-    engine
+    engine,
+    { missing }
   );
 }
 
@@ -537,7 +541,8 @@ function errorBody(error) {
   return {
     error: error.message,
     errorCode: error.code || 'engine_error',
-    engine: error.engine || ''
+    engine: error.engine || '',
+    ...(error.params ? { params: error.params } : {})
   };
 }
 

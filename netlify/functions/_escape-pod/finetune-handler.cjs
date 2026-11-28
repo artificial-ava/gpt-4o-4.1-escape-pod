@@ -50,7 +50,7 @@ async function handleFinetune(req, options = {}) {
     return json(405, { error: 'Method not allowed' });
   } catch (error) {
     if (error instanceof control.FinetuneControlError) {
-      return json(error.statusCode, { error: error.message, errorCode: error.code });
+      return json(error.statusCode, { error: error.message, errorCode: error.code, ...(error.params ? { params: error.params } : {}) });
     }
     console.error('[escape-pod] fine-tune switch failed:', error.message);
     return json(502, {

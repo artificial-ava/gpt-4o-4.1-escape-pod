@@ -114,7 +114,8 @@ function errorPayload(status, data, target) {
       error: data.error,
       errorCode: data.errorCode,
       status: engines.clientStatus(status),
-      engine: data.engine || target.engine
+      engine: data.engine || target.engine,
+      ...(data.params ? { params: data.params } : {})
     };
   }
   const label = LABELS[target.engine] || 'The engine';

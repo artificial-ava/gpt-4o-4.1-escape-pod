@@ -26,9 +26,13 @@ const CHECK_TIMEOUT_MS = 10000;
 const ADDRESS = 'The address';
 const KEY = 'The key check';
 const SERVER = 'The model server';
+const STEP_IDS = { [ADDRESS]: 'address', [KEY]: 'key', [SERVER]: 'server' };
 
-function step(name, state, detail) {
-  return { name, state, detail };
+// Each step also carries `id` and `code` (and `params` for any details), so
+// the page can show it in the portal's chosen language; `name` and `detail`
+// are the English.
+function step(name, state, detail, code = '', params = null) {
+  return { id: STEP_IDS[name] || '', name, state, detail, ...(code ? { code } : {}), ...(params ? { params } : {}) };
 }
 
 function hostOf(url) {
@@ -57,19 +61,19 @@ async function checkLocalModel(options = {}) {
   const env = options.env || process.env;
   const fetcher = options.fetcher || fetchWithTimeout;
   const config = localConfig(env);
-  const notChecked = (name) => step(name, 'unknown', 'Not checked: an earlier step failed.');
+  const notChecked = (name) => step(name, 'unknown', 'Not checked: an earlier step failed.', 'not_checked');
 
   if (!config.enabled) {
     return {
       ok: false,
-      steps: [step(ADDRESS, 'fail', 'The local model is turned off (LOCAL_MODEL_ENABLED).'), notChecked(KEY), notChecked(SERVER)]
+      steps: [step(ADDRESS, 'fail', 'The local model is turned off (LOCAL_MODEL_ENABLED).', 'local_off'), notChecked(KEY), notChecked(SERVER)]
     };
   }
   if (!config.baseUrl || !config.apiKey) {
     return {
       ok: false,
       steps: [
-        step(ADDRESS, 'fail', `The local model settings are missing in Netlify (${config.missing.join(', ')}).`),
+        step(ADDRESS, 'fail', `The local model settings are missing in Netlify (${config.missing.join(', ')}).`, 'settings_missing', { missing: config.missing }),
         notChecked(KEY),
         notChecked(SERVER)
       ]
@@ -91,7 +95,9 @@ async function checkLocalModel(options = {}) {
         step(
           ADDRESS,
           'fail',
-          `No answer from ${host}. The computer running the model may be asleep or offline, or its tunnel (such as Tailscale Funnel) may be off.`
+          `No answer from ${host}. The computer running the model may be asleep or offline, or its tunnel (such as Tailscale Funnel) may be off.`,
+          'no_answer',
+          { host }
         ),
         notChecked(KEY),
         notChecked(SERVER)
@@ -99,7 +105,7 @@ async function checkLocalModel(options = {}) {
     };
   }
 
-  const reached = step(ADDRESS, 'ok', `${host} answered.`);
+  const reached = step(ADDRESS, 'ok', `${host} answered.`, 'answered', { host });
   const status = response.status;
   const text = await response.text().catch(() => '');
   const data = parseJson(text);
@@ -110,7 +116,7 @@ async function checkLocalModel(options = {}) {
       ok: false,
       steps: [
         reached,
-        step(KEY, 'fail', "The portal's key was refused. Check that LOCAL_MODEL_API_KEY in Netlify matches the key your proxy or model server expects."),
+        step(KEY, 'fail', "The portal's key was refused. Check that LOCAL_MODEL_API_KEY in Netlify matches the key your proxy or model server expects.", 'key_refused'),
         notChecked(SERVER)
       ]
     };
@@ -119,7 +125,7 @@ async function checkLocalModel(options = {}) {
   if (/loading model/i.test(errorText)) {
     return {
       ok: false,
-      steps: [reached, step(KEY, 'ok', 'The key was accepted.'), step(SERVER, 'wait', 'Running, but still loading the model. Try again in a minute.')]
+      steps: [reached, step(KEY, 'ok', 'The key was accepted.', 'key_accepted'), step(SERVER, 'wait', 'Running, but still loading the model. Try again in a minute.', 'loading')]
     };
   }
 
@@ -128,11 +134,12 @@ async function checkLocalModel(options = {}) {
       ok: false,
       steps: [
         reached,
-        step(KEY, 'unknown', 'Something answered at the address, so the tunnel is open.'),
+        step(KEY, 'unknown', 'Something answered at the address, so the tunnel is open.', 'tunnel_open'),
         step(
           SERVER,
           'fail',
-          'Nothing answered behind it. Check that your proxy (such as Caddy) and the model server (such as llama.cpp) are both running.'
+          'Nothing answered behind it. Check that your proxy (such as Caddy) and the model server (such as llama.cpp) are both running.',
+          'nothing_behind'
         )
       ]
     };
@@ -145,8 +152,8 @@ async function checkLocalModel(options = {}) {
       models: names,
       steps: [
         reached,
-        step(KEY, 'ok', 'The key was accepted.'),
-        step(SERVER, 'ok', names.length ? `Ready. Loaded: ${names.join(', ')}.` : 'Ready (no model name reported).')
+        step(KEY, 'ok', 'The key was accepted.', 'key_accepted'),
+        names.length ? step(SERVER, 'ok', `Ready. Loaded: ${names.join(', ')}.`, 'ready', { models: names }) : step(SERVER, 'ok', 'Ready (no model name reported).', 'ready_no_name')
       ]
     };
   }
@@ -155,8 +162,8 @@ async function checkLocalModel(options = {}) {
     ok: false,
     steps: [
       reached,
-      step(KEY, 'unknown', 'Unclear.'),
-      step(SERVER, 'fail', `Unexpected answer (status ${status}${errorText ? `: ${errorText.slice(0, 120)}` : ''}).`)
+      step(KEY, 'unknown', 'Unclear.', 'unclear'),
+      step(SERVER, 'fail', `Unexpected answer (status ${status}${errorText ? `: ${errorText.slice(0, 120)}` : ''}).`, 'unexpected', { status, ...(errorText ? { error: errorText.slice(0, 120) } : {}) })
     ]
   };
 }
