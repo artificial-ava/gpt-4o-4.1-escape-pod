@@ -30,7 +30,7 @@
    where the server uses its own engine setting. The page never guesses an
    engine on its own.
 
-   Apache-2.0. Copyright 2026 Ava.
+   Apache-2.0. Copyright 2026 artificial-ava on GitHub.
 */
 (function (root) {
   'use strict';

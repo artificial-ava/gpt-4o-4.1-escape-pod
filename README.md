@@ -188,6 +188,6 @@ Version 1.0.0, not yet released. See [`CHANGELOG.md`](CHANGELOG.md) and
 
 ## Authorship and licence
 
-Created by Ava. Licensed under the Apache License 2.0; see `LICENSE` and
+Created by [artificial-ava](https://github.com/artificial-ava) on GitHub. Licensed under the Apache License 2.0; see `LICENSE` and
 `NOTICE`, which also credit the Ellivien code the tests use. "Ellivien" is
 named only to describe the portals this add-on works with.
