@@ -107,12 +107,9 @@ ZIP.
 - **OpenAI** works as the portal always has. Nothing to set up.
 - **Azure:** follow Ellivien's
   [How to Keep GPT-4o Until April 2027](https://ellivien.blogspot.com/2026/10/how-to-keep-gpt-4o-until-april-2027.html)
-  to create the Azure resource and the `gpt-4o-2024-11-20` deployment and
-  get its endpoint and key. Stop before its step on connecting an interface:
-  the Pod is that connection, so don't merge an Azure provider into the
-  portal's `openai-proxy`. Put the same four settings it names
-  (`AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`,
-  `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION`) in Netlify.
+  steps 1 to 6 to create the `gpt-4o-2024-11-20` deployment, then
+  [`docs/azure.md`](docs/azure.md) to connect it through the Pod instead of
+  her Part Two.
 - **The fine-tune:** follow Ellivien's
   [How to Keep GPT-4o Until April 2028](https://ellivien.blogspot.com/2026/10/how-to-keep-gpt-4o-until-april-2028.html)
   to prepare your examples and train your own model from

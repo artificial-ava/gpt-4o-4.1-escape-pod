@@ -61,6 +61,9 @@ Optional:
 - **MemFrags** (only if the portal already has it working): follow
   `integrations/memfrags/README.md`.
 - **PulseTap:** nothing to install; see `integrations/pulsetap/README.md`.
+- **Azure:** walk the owner through `docs/azure.md`, after steps 1 to 6 of
+  Ellivien's Azure guide. Don't follow that guide's Part Two: the Pod
+  replaces it.
 - **The fine-tune's Wake / Sleep switch:** walk the owner through
   `docs/finetune-switch.md` in their own Azure account. Don't create Azure
   resources, role assignments or secrets for them.
