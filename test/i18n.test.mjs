@@ -109,6 +109,12 @@ test('the speed line is translated; the export stays in English', () => {
   assert.match(line, /^⏱ Prima parola 1\.2 s · finita 4\.8 s · Gemma 4 26B-A4B · ↻ messaggi vecchi rimossi\n/);
   assert.match(line, /Modello locale: letto 3\.7 s \(847 nuovi, 3,415 in cache\) · scritto 6\.2 s \(167 token, 26\.9\/s\)$/);
   assert.match(formatSpeedTest({ ...speed, failed: 'cut off', local: null }), /interrotta dopo 4\.8 s/);
+  assert.match(formatSpeedTest({ firstWordMs: 900, totalMs: 3000, engine: 'finetune' }), / · Fine-tune Azure$/);
+  assert.match(pod('en').pod._internals.formatSpeedTest({ firstWordMs: 900, totalMs: 3000, engine: 'finetune' }), / · Azure fine-tune$/);
+  assert.match(
+    speedTestMarkdown({ title: 'Prova', messages: [{ role: 'assistant', content: 'x', speedTest: { firstWordMs: 900, totalMs: 3000, engine: 'finetune' } }] }),
+    /\| Azure fine-tune \|/
+  );
   const markdown = speedTestMarkdown({ title: 'Prova', lab: true, messages: [{ role: 'assistant', content: 'x', speedTest: speed }] });
   assert.match(markdown, /^# Speed test: Prova/);
   assert.match(markdown, /First word \(s\)/);

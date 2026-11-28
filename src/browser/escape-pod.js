@@ -136,6 +136,7 @@
       speedStoppedAfter: "stopped after {s}",
       speedCutAfter: "cut off after {s}",
       speedDropped: "older messages dropped",
+      speedFinetune: "Azure fine-tune",
       speedLocal: "Local model: {parts}",
       speedRead: "read {s} ({fresh} new, {cached} cached)",
       speedWrote: "wrote {s} ({n} tokens)",
@@ -268,6 +269,7 @@
       speedStoppedAfter: "detenida tras {s}",
       speedCutAfter: "cortada tras {s}",
       speedDropped: "mensajes antiguos quitados",
+      speedFinetune: "Fine-tune de Azure",
       speedLocal: "Modelo local: {parts}",
       speedRead: "leyó {s} ({fresh} nuevos, {cached} en caché)",
       speedWrote: "escribió {s} ({n} tokens)",
@@ -400,6 +402,7 @@
       speedStoppedAfter: "arrêté après {s}",
       speedCutAfter: "coupé après {s}",
       speedDropped: "anciens messages retirés",
+      speedFinetune: "Fine-tune Azure",
       speedLocal: "Modèle local : {parts}",
       speedRead: "lecture {s} ({fresh} nouveaux, {cached} en cache)",
       speedWrote: "écriture {s} ({n} tokens)",
@@ -532,6 +535,7 @@
       speedStoppedAfter: "parou após {s}",
       speedCutAfter: "cortada após {s}",
       speedDropped: "mensagens antigas retiradas",
+      speedFinetune: "Fine-tune do Azure",
       speedLocal: "Modelo local: {parts}",
       speedRead: "leu {s} ({fresh} novos, {cached} em cache)",
       speedWrote: "escreveu {s} ({n} tokens)",
@@ -664,6 +668,7 @@
       speedStoppedAfter: "gestoppt nach {s}",
       speedCutAfter: "abgebrochen nach {s}",
       speedDropped: "ältere Nachrichten entfernt",
+      speedFinetune: "Azure-Fine-Tune",
       speedLocal: "Lokales Modell: {parts}",
       speedRead: "gelesen {s} ({fresh} neu, {cached} im Cache)",
       speedWrote: "geschrieben {s} ({n} Tokens)",
@@ -796,6 +801,7 @@
       speedStoppedAfter: "fermata dopo {s}",
       speedCutAfter: "interrotta dopo {s}",
       speedDropped: "messaggi vecchi rimossi",
+      speedFinetune: "Fine-tune Azure",
       speedLocal: "Modello locale: {parts}",
       speedRead: "letto {s} ({fresh} nuovi, {cached} in cache)",
       speedWrote: "scritto {s} ({n} token)",
@@ -928,6 +934,7 @@
       speedStoppedAfter: "zatrzymane po {s}",
       speedCutAfter: "przerwane po {s}",
       speedDropped: "starsze wiadomości usunięte",
+      speedFinetune: "Fine-tune Azure",
       speedLocal: "Model lokalny: {parts}",
       speedRead: "odczyt {s} ({fresh} nowych, {cached} z pamięci podręcznej)",
       speedWrote: "zapis {s} ({n} tokenów)",
@@ -1060,6 +1067,7 @@
       speedStoppedAfter: "остановлено через {s}",
       speedCutAfter: "оборвалось через {s}",
       speedDropped: "старые сообщения убраны",
+      speedFinetune: "Fine-tune Azure",
       speedLocal: "Локальная модель: {parts}",
       speedRead: "чтение {s} ({fresh} новых, {cached} из кэша)",
       speedWrote: "запись {s} ({n} токенов)",
@@ -1192,6 +1200,7 @@
       speedStoppedAfter: "{s}で停止",
       speedCutAfter: "{s}で途切れ",
       speedDropped: "古いメッセージを削除",
+      speedFinetune: "Azureのファインチューン",
       speedLocal: "ローカルモデル：{parts}",
       speedRead: "読み込み {s}（新規 {fresh}、キャッシュ {cached}）",
       speedWrote: "書き出し {s}（{n} トークン）",
@@ -1324,6 +1333,7 @@
       speedStoppedAfter: "{s} 후 중지",
       speedCutAfter: "{s} 후 끊김",
       speedDropped: "이전 메시지 제외됨",
+      speedFinetune: "Azure 파인튜닝 모델",
       speedLocal: "로컬 모델: {parts}",
       speedRead: "읽기 {s}(새로 {fresh}, 캐시 {cached})",
       speedWrote: "쓰기 {s}({n} 토큰)",
@@ -1456,6 +1466,7 @@
       speedStoppedAfter: "{s} 后停止",
       speedCutAfter: "{s} 后中断",
       speedDropped: "已移除较早的消息",
+      speedFinetune: "Azure 微调模型",
       speedLocal: "本地模型：{parts}",
       speedRead: "读取 {s}（新 {fresh}，缓存 {cached}）",
       speedWrote: "写出 {s}（{n} 个 token）",
@@ -1588,6 +1599,7 @@
       speedStoppedAfter: "توقف بعد {s}",
       speedCutAfter: "انقطع بعد {s}",
       speedDropped: "أُزيلت رسائل أقدم",
+      speedFinetune: "نموذج Azure المضبوط",
       speedLocal: "النموذج المحلي: {parts}",
       speedRead: "القراءة {s} ({fresh} جديد، {cached} من الذاكرة المؤقتة)",
       speedWrote: "الكتابة {s} ({n} رمز)",
@@ -1720,6 +1732,7 @@
       speedStoppedAfter: "{s} बाद रुका",
       speedCutAfter: "{s} बाद कटा",
       speedDropped: "पुराने मैसेज हटाए गए",
+      speedFinetune: "Azure फ़ाइन-ट्यून",
       speedLocal: "लोकल मॉडल: {parts}",
       speedRead: "पढ़ा {s} ({fresh} नए, {cached} कैश से)",
       speedWrote: "लिखा {s} ({n} टोकन)",
@@ -2683,7 +2696,7 @@
   function engineName(speedTest) {
     if (!speedTest) return '';
     if (speedTest.engine === 'local') return speedTest.model ? prettyModelName(speedTest.model) : 'local model';
-    return { openai: 'OpenAI', azure: 'Azure', finetune: 'fine-tune' }[speedTest.engine] || '';
+    return { openai: 'OpenAI', azure: 'Azure', finetune: 'Azure fine-tune' }[speedTest.engine] || '';
   }
 
   // "Local model: read 3.7 s (847 new, 3,415 cached) · wrote 6.2 s (167 tokens, 26.9/s)"
@@ -2711,7 +2724,7 @@
     else if (speedTest.failed === 'cut off') parts.push(t('speedCutAfter', { s: total }));
     else if (speedTest.failed) parts.push(`${speedTest.failed} ${total}`);
     else parts.push(t('speedDone', { s: total }));
-    const name = speedTest.engine === 'finetune' ? t('engineFinetune') : engineName(speedTest);
+    const name = speedTest.engine === 'finetune' ? t('speedFinetune') : engineName(speedTest);
     if (name) parts.push(speedTest.engine === 'local' && name === 'Local model' ? t('engineLocal') : name);
     if (speedTest.dropped) parts.push(`↻ ${t('speedDropped')}`);
     const local = formatLocalNumbers(speedTest.local);
