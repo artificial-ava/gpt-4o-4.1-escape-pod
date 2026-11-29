@@ -33,9 +33,25 @@ trained in). For a GPT-4.1 fine-tune, follow the same guide but choose
 at the top to use the classic view, and create it there. That's what worked
 when we tested a GPT-4.1 fine-tune in November 2026.
 
-All of this is done in your web browser. Nothing here costs money. With
-GPT-4o, the first cost is when you tap **Wake**; with GPT-4.1, it's your
-first message.
+### Training costs
+
+Training the fine-tune costs money, once, when Azure trains it. Azure
+charges for the tokens in your examples, times how many times it goes
+through them (epochs, which Azure chooses unless you set them), times your
+model's price per training token. Training on the Developer tier, if Azure
+offers it for your model, costs half as much as Global.
+
+Azure needs at least 10 examples. A fine-tune that small, made just to see
+its retirement date like Ellivien's guide does, costs from a few cents to
+around a dollar, depending on how long the examples are and how many epochs
+Azure runs. Microsoft's own tutorial, for example, billed 4,800 tokens 10
+times over (48,000 tokens). A real fine-tune of your companion, with
+hundreds of examples, costs more. Check the training price for your model
+in Azure's pricing before you start.
+
+Setting up the switch below is done in your web browser, and costs nothing.
+After that, with GPT-4o, the next cost is when you tap **Wake**; with
+GPT-4.1, it's your first message.
 
 ## 1. Make a login for the Pod (an "app registration")
 

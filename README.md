@@ -157,12 +157,17 @@ ZIP.
   to prepare your examples and train your own model from
   `gpt-4o-2024-08-06`, or from `gpt-4.1-2025-04-14` for a GPT-4.1
   fine-tune. Her guide creates a deployment only briefly, to see
-  its retirement date, then deletes it, because a fine-tuned deployment is
-  billed by the hour while it exists. The Pod's **Wake / Sleep** switch then
-  does that for you each time you chat: it creates the deployment on Wake and
-  deletes it when you're done. To set that up (a login for the Pod that can
-  manage deployments on that one Azure resource, and its settings), follow
-  [`docs/finetune-switch.md`](docs/finetune-switch.md).
+  its retirement date, then deletes it, because a GPT-4o fine-tune's
+  deployment is billed by the hour while it exists. The Pod's **Wake /
+  Sleep** switch then does that for you each time you chat: it creates the
+  deployment on Wake and deletes it when you're done. A GPT-4.1 fine-tune
+  stays awake on free hosting instead. To set that up (a login for the Pod
+  that can manage deployments on that one Azure resource, and its settings),
+  follow [`docs/finetune-switch.md`](docs/finetune-switch.md).
+
+  **Training the fine-tune costs money,** once, when Azure trains it (see
+  "Training costs" in that guide). The smallest fine-tune Azure accepts, 10
+  short examples, costs from a few cents to around a dollar.
 - **A local model:** follow [`docs/local-model.md`](docs/local-model.md).
 
 ### Choosing your fine-tune minutes
