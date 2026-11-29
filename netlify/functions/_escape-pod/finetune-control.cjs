@@ -3,34 +3,41 @@
 /**
  * GPT-4o & GPT-4.1 Escape Pod — the fine-tune switch.
  *
- * Azure bills a fine-tuned deployment by the hour for as long as it EXISTS,
- * so "awake" means the deployment exists and "asleep" means it has been
- * deleted. The fine-tuned model itself is never touched.
+ * Works with a fine-tune of GPT-4o (gpt-4o-2024-08-06) or GPT-4.1
+ * (gpt-4.1-2025-04-14). "Awake" means the deployment exists and "asleep"
+ * means it has been deleted. The fine-tuned model itself is never touched.
  *
- * Minutes: FINETUNE_DAILY_MINUTES a day (30), counted by days in
- * FINETUNE_TIME_ZONE (UTC unless set). Unused minutes roll over, but at
- * most FINETUNE_MAX_MINUTES (60) are ever available. Time counts from the
- * wake request, before Azure starts creating (and billing), including the
- * few minutes it takes to come up. At least 5 minutes are needed to wake.
+ * GPT-4o (and anything else on Standard or GlobalStandard): Azure bills the
+ * deployment by the hour for as long as it EXISTS ($1.70 an hour for
+ * Standard, per Microsoft), so it's only awake for a set number of minutes.
+ *   - Minutes: FINETUNE_DAILY_MINUTES a day (30), counted by days in
+ *     FINETUNE_TIME_ZONE (UTC unless set). Unused minutes roll over, but at
+ *     most FINETUNE_MAX_MINUTES (60) are ever available. Time counts from
+ *     the wake request, before Azure starts creating (and billing),
+ *     including the few minutes it takes to come up. At least 5 minutes are
+ *     needed to wake.
+ *   - Sleep happens on its own (the scheduled check runs every minute) when
+ *     no message has used it for FINETUNE_IDLE_MINUTES (10) or the minutes
+ *     run out. It's never woken without a tap.
  *
- * Sleep happens on its own (the scheduled check runs every minute) when no
- * message has used it for FINETUNE_IDLE_MINUTES (10) or the minutes run out.
- * Every 15 minutes while asleep, the check also deletes any fine-tune
- * deployment the saved state doesn't know about, so a lost state can never
- * leave it billing.
- *
- * Free hosting (GPT-4.1): Azure's Developer deployment type has no hourly
- * fee, only per-token charges, but Azure may remove each deployment 24
- * hours after it's created. When FINETUNE_SKU is Developer (the default for
- * a FINETUNE_MODEL that starts with gpt-4.1), there are no minutes and no
- * sleeping when quiet. Instead, while awake, the scheduled check:
- *   - rebuilds the deployment when Azure has removed it (checked every 5
- *     minutes, or on the next minute after a chat found it missing);
- *   - refreshes it once it is 20 hours old and nobody has used it for 30
- *     minutes, so the 24-hour limit resets during a quiet spell.
+ * GPT-4.1 (free hosting): Azure's Developer deployment type has no hourly
+ * fee, only the per-token cost of each message, but Azure may remove a
+ * Developer deployment 24 hours after it's created. FINETUNE_SKU defaults to
+ * Developer (capacity 50) when FINETUNE_MODEL starts with gpt-4.1. There
+ * are no minutes and no sleeping when quiet. Instead, while awake, the
+ * scheduled check:
+ *   - refreshes it once it's 20 hours old and nobody has used it for 30
+ *     minutes, so the 24 hours start again during a quiet spell;
+ *   - rebuilds it if Azure removes it anyway (checked every 5 minutes, or
+ *     on the next minute after a chat found it missing).
  * A message sent while it's asleep wakes it. Only the deployment type
- * decides this, never the model name alone, so nothing that bills by the
- * hour is ever woken without a tap.
+ * decides this, never the model name alone: with FINETUNE_SKU set to
+ * Standard or GlobalStandard, a GPT-4.1 fine-tune works like GPT-4o, so
+ * nothing that bills by the hour is ever woken without a tap.
+ *
+ * For both: every 15 minutes while asleep, the check deletes any fine-tune
+ * deployment the saved state doesn't know about, so a lost state can never
+ * leave it running.
  *
  * Azure sign-in: an app registration (FINETUNE_TENANT_ID, _CLIENT_ID,
  * _CLIENT_SECRET) with permission to manage deployments on the fine-tune's

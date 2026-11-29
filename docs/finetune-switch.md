@@ -1,17 +1,24 @@
 # Setting up the fine-tune's Wake / Sleep switch
 
-Azure bills a GPT-4o fine-tune's deployment by the hour for as long as it
-exists, even when nobody is chatting. So the Pod never leaves one running:
-**Wake** creates the deployment, and it's deleted again after a few quiet
-minutes or when the day's minutes run out. Your fine-tuned model itself is
-never touched; only the deployment comes and goes.
+The switch works with a fine-tune of GPT-4o (`gpt-4o-2024-08-06`) or
+GPT-4.1 (`gpt-4.1-2025-04-14`). In both cases your fine-tuned model itself
+is never touched; only its deployment, the copy Azure runs for you to chat
+with, comes and goes.
 
-A **GPT-4.1 fine-tune** works differently: it can use Azure's free
-**Developer** deployment type, and the Pod keeps it running for you. See
-[GPT-4.1: free hosting](#gpt-41-free-hosting) below. Everything else in this
-guide is the same for both.
+- **A GPT-4o fine-tune:** Azure bills its deployment by the hour while it
+  exists, even when nobody is chatting (Microsoft lists $1.70 an hour for
+  Standard). So the Pod never leaves one running: **Wake** creates the
+  deployment, and it's deleted again after a few quiet minutes or when the
+  day's minutes run out.
+- **A GPT-4.1 fine-tune:** Azure lets it use the free **Developer**
+  deployment type: no hourly fee, only the per-token cost of each message.
+  The catch is that Azure may remove a Developer deployment 24 hours after
+  it's created, so the Pod rebuilds it for you, and there are no minutes.
+  See [GPT-4.1: free hosting](#gpt-41-free-hosting) below.
 
-To do that, the Pod needs its own Azure login with permission to create and
+Everything else in this guide is the same for both.
+
+Either way, the Pod needs its own Azure login with permission to create and
 delete deployments, on your fine-tune's Azure resource only. This guide sets
 that up. It needs the **Password + KV Sync** version of the portal.
 
@@ -26,8 +33,9 @@ trained in). For a GPT-4.1 fine-tune, follow the same guide but choose
 at the top to use the classic view, and create it there. That's what worked
 when we tested a GPT-4.1 fine-tune in November 2026.
 
-All of this is done in your web browser. Nothing here costs money; the first
-cost is when you tap **Wake**.
+All of this is done in your web browser. Nothing here costs money. With
+GPT-4o, the first cost is when you tap **Wake**; with GPT-4.1, it's your
+first message.
 
 ## 1. Make a login for the Pod (an "app registration")
 
@@ -113,6 +121,8 @@ this is just where they all go. In Netlify, open your portal, go to
 **Project configuration → Environment variables**, and add each one (choose
 **Add a variable**):
 
+**For both:**
+
 ```text
 AZURE_FINETUNE_ENDPOINT=https://<your-resource>.openai.azure.com
 AZURE_FINETUNE_API_KEY=…
@@ -121,18 +131,32 @@ FINETUNE_CLIENT_ID=…
 FINETUNE_CLIENT_SECRET=…
 FINETUNE_SUBSCRIPTION_ID=…
 FINETUNE_RESOURCE_GROUP=…
-FINETUNE_MODEL=gpt-4o-2024-08-06.ft-…
+FINETUNE_MODEL=…
+```
+
+`FINETUNE_MODEL` is the full name you copied in step 3, starting with
+`gpt-4o-2024-08-06.ft-` or `gpt-4.1-2025-04-14.ft-`. That's how the Pod
+knows which kind of fine-tune it is.
+
+**GPT-4o only, also add:**
+
+```text
 FINETUNE_TIME_ZONE=<your time zone>
 ```
 
-- `FINETUNE_TIME_ZONE` is your own time zone, so the day's minutes reset at
-  your midnight. Use its name from the
-  [list of time zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones),
-  for example `Europe/London`, `America/Los_Angeles` or `Asia/Tokyo`. A
-  GPT-4.1 fine-tune has no minutes, so it doesn't need it.
-- Add `FINETUNE_RAI_POLICY` if you did step 4, and the minutes settings if
-  you want something other than 30 a day (see "Choosing your fine-tune
-  minutes" in the README).
+This is your own time zone, so the day's minutes reset at your midnight. Use
+its name from the
+[list of time zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones),
+for example `Europe/London`, `America/Los_Angeles` or `Asia/Tokyo`. Add the
+minutes settings too if you want something other than 30 a day (see
+"Choosing your fine-tune minutes" in the README).
+
+**GPT-4.1:** nothing more. It has no minutes, so it doesn't need a time
+zone.
+
+**Also, for both:**
+
+- Add `FINETUNE_RAI_POLICY` if you did step 4.
 - **The resource's name:** the Pod reads it from the endpoint (the
   `<your-resource>` part of `https://<your-resource>.openai.azure.com`). If
   your resource's name (from step 2) is different, also add
@@ -150,25 +174,28 @@ Then redeploy your portal so it picks them up.
 
 1. In the portal's Settings, choose **Fine-tune** as the engine. A pill
    appears above the message box saying the fine-tune is asleep.
-2. Tap **Wake**. Waking takes a few minutes (3 to 5 is usual). The pill
+2. Tap **Wake**. Waking takes a few minutes (3 to 6 is usual). The pill
    checks every 15 seconds and changes to awake as soon as Azure reports it's
-   ready, or it answers a message. The
-   minutes count from the moment you tap Wake.
-3. Send a message. If you send one while it's asleep, the Pod says so
-   instead of sending it anywhere else; while it's still waking, Azure may
-   not be ready to answer yet, and the Pod says that too.
+   ready, or it answers a message. With GPT-4o, the minutes count from the
+   moment you tap Wake; with GPT-4.1, the pill says "free hosting" instead.
+3. Send a message. With GPT-4o, if you send one while it's asleep, the Pod
+   says so instead of sending it anywhere else; with GPT-4.1, it wakes it.
+   While it's still waking, Azure may not be ready to answer yet, and the
+   Pod says that too.
 4. To be sure it's really your fine-tune answering, send a message in the
    Lab with the Lab's engine on Fine-tune: each reply's setup, in the
    speed-test export, records the model name Azure itself reported, which
    starts with your fine-tune's name.
-5. Tap **Sleep** when you're done, or let it sleep by itself after the quiet
-   minutes (10 by default). The automatic sleep runs only on your published
-   site, so on a preview deploy, tap Sleep yourself. (A GPT-4.1 fine-tune on
-   Developer doesn't sleep by itself: it stays awake until you tap Sleep. Its
-   rebuilds and refreshes also run only on your published site.)
-6. Afterwards, check in [ai.azure.com](https://ai.azure.com) that the
+5. **GPT-4o:** tap **Sleep** when you're done, or let it sleep by itself
+   after the quiet minutes (10 by default). The automatic sleep runs only on
+   your published site, so on a preview deploy, tap Sleep yourself.
+   Afterwards, check in [ai.azure.com](https://ai.azure.com) that the
    fine-tune's project lists no deployments. That confirms it's asleep and
    not billing.
+6. **GPT-4.1:** leave it awake; it doesn't sleep by itself. To check the
+   rebuild, delete its deployment in [ai.azure.com](https://ai.azure.com):
+   within about 5 minutes the Pod makes it again. Its rebuilds and refreshes
+   run only on your published site.
 
 As a safety net, the Pod checks every minute and, every 15 minutes while the
 fine-tune should be asleep (GPT-4.1 on Developer included), deletes its
@@ -177,11 +204,15 @@ billing.
 
 ## GPT-4.1: free hosting
 
-When `FINETUNE_MODEL` starts with `gpt-4.1`, the Pod uses Azure's
-**Developer** deployment type, at 50K tokens a minute. Developer has no
-hourly hosting fee: you pay only for the tokens in each message. Microsoft
-offers it for GPT-4.1 fine-tunes (including `gpt-4.1-mini`), not for GPT-4o
-ones.
+When `FINETUNE_MODEL` starts with `gpt-4.1`, the Pod recognizes a GPT-4.1
+fine-tune and uses Azure's free **Developer** deployment type, at 50K tokens
+a minute: no hourly fee, only the per-token cost of each message. Microsoft
+offers it for GPT-4.1 fine-tunes (including `gpt-4.1-mini` and
+`gpt-4.1-nano`), not for GPT-4o ones.
+
+Like GPT-4o fine-tunes, GPT-4.1 ones have shown a retirement date of April
+2028 once deployed, later than Microsoft's public table (14 October 2027).
+Check the date your own deployment shows before relying on it.
 
 Developer has two catches:
 
@@ -197,19 +228,18 @@ So with Developer, the Pod works differently:
 - **No minutes, and no sleeping when quiet.** Tap **Wake** once, and it stays
   awake until you tap **Sleep**. The pill says "The fine-tune is awake · free
   hosting".
-- **It rebuilds itself.** Every 5 minutes the Pod checks the deployment is
-  still there, and if Azure removed it, makes it again. If a message finds it
-  missing, the Pod rebuilds it within a minute. A rebuild takes a few
-  minutes (5 to 6 in our test).
 - **It refreshes during a quiet spell.** Once the deployment is 20 hours old
   and nobody has chatted for 30 minutes, the Pod rebuilds it, so the 24 hours
   start again while you're not using it. The pill says it's refreshing.
+- **If Azure removes it anyway, it rebuilds it.** Every 5 minutes the Pod
+  checks the deployment is still there, and if not, makes it again. If a
+  message finds it missing, the Pod rebuilds it within a minute. A rebuild
+  takes a few minutes (5 to 6 in our test).
 - **A message sent while it's asleep wakes it,** and tells you it's on its
   way.
 
-The settings in step 5 are the same, without `FINETUNE_TIME_ZONE` or the
-minutes. To change the speed, add `FINETUNE_CAPACITY` (in thousands of
-tokens a minute; 50 unless set).
+It needs only the "for both" settings in step 5. To change the speed, add
+`FINETUNE_CAPACITY` (in thousands of tokens a minute; 50 unless set).
 
 **Make one deployment yourself to see its date?** You can, like Ellivien's
 guide does, but delete it before you set up the Pod, or give it a different
