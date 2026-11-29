@@ -143,8 +143,8 @@ ZIP.
 
 ## Setting up the engines
 
-- **OpenAI** works as the portal always has. Nothing to set up for GPT-4o.
-  For GPT-4.1, set `OPENAI_MODEL=gpt-4.1-2025-04-14` in Netlify.
+- **OpenAI** works as the portal always has, with the model you already
+  use. Nothing to set up.
 - **Azure:** follow Ellivien's
   [How to Keep GPT-4o Until April 2027](https://ellivien.blogspot.com/2026/10/how-to-keep-gpt-4o-until-april-2027.html)
   steps 1 to 6 to create the deployment, then
