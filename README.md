@@ -18,8 +18,9 @@ both with a listed retirement of 14 April 2027.
 **An Azure fine-tune of GPT-4o** (`gpt-4o-2024-08-06`) **or GPT-4.1**
 (`gpt-4.1-2025-04-14`) is your own copy of the model. Once created,
 fine-tuned deployments of both have shown a retirement date of April 2028 in
-Azure. For GPT-4o, that's later than Microsoft's public table (1 October
-2027). Check the date your own deployment shows before relying on it.
+Azure, later than Microsoft's public table (1 October 2027 for GPT-4o, 14
+October 2027 for GPT-4.1). Check the date your own deployment shows before
+relying on it.
 
 (Dates checked 27 November 2026. They can change, so check the links and 
 the date on your own fine-tune deployment before relying on them.)
