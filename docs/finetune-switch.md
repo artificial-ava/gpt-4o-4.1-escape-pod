@@ -122,11 +122,14 @@ FINETUNE_CLIENT_SECRET=…
 FINETUNE_SUBSCRIPTION_ID=…
 FINETUNE_RESOURCE_GROUP=…
 FINETUNE_MODEL=gpt-4o-2024-08-06.ft-…
-FINETUNE_TIME_ZONE=America/New_York
+FINETUNE_TIME_ZONE=<your time zone>
 ```
 
 - `FINETUNE_TIME_ZONE` is your own time zone, so the day's minutes reset at
-  your midnight. A GPT-4.1 fine-tune has no minutes, so it doesn't need it.
+  your midnight. Use its name from the
+  [list of time zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones),
+  for example `Europe/London`, `America/Los_Angeles` or `Asia/Tokyo`. A
+  GPT-4.1 fine-tune has no minutes, so it doesn't need it.
 - Add `FINETUNE_RAI_POLICY` if you did step 4, and the minutes settings if
   you want something other than 30 a day (see "Choosing your fine-tune
   minutes" in the README).

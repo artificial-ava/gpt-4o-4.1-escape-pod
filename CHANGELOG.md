@@ -25,7 +25,7 @@ The first release.
   `FINETUNE_SKU` says otherwise: no minutes and no sleeping when quiet; the
   Pod rebuilds the deployment when Azure removes it after 24 hours,
   refreshes it once it's 20 hours old during 30 quiet minutes, and a message
-  sent while it's asleep wakes it. Renamed the GPT-4o & GPT-4.1 Escape Pod.
+  sent while it's asleep wakes it.
 - **The local model, built for speed:** notes that change go next to the
   newest message, chunked trimming, warm-ups after each reply and when a chat
   opens, a wake-up ping while typing, and fixes for strict chat templates
