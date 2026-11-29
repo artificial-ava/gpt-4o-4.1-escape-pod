@@ -143,31 +143,30 @@ ZIP.
 
 ## Setting up the engines
 
-- **OpenAI** works as the portal always has. Nothing to set up.
+- **OpenAI** works as the portal always has. Nothing to set up for GPT-4o.
+  For GPT-4.1, set `OPENAI_MODEL=gpt-4.1-2025-04-14` in Netlify.
 - **Azure:** follow Ellivien's
   [How to Keep GPT-4o Until April 2027](https://ellivien.blogspot.com/2026/10/how-to-keep-gpt-4o-until-april-2027.html)
-  steps 1 to 6 to create the `gpt-4o-2024-11-20` deployment, then
+  steps 1 to 6 to create the deployment, then
   [`docs/azure.md`](docs/azure.md) to connect it through the Pod instead of
-  her Part Two.
-- **GPT-4.1 on OpenAI or Azure:** the same steps, with GPT-4.1 instead.
-  For OpenAI, set `OPENAI_MODEL=gpt-4.1-2025-04-14` in Netlify. For Azure,
-  deploy `gpt-4.1` version `2025-04-14` (see [`docs/azure.md`](docs/azure.md)).
-- **The fine-tune:** follow Ellivien's
-  [How to Keep GPT-4o Until April 2028](https://ellivien.blogspot.com/2026/10/how-to-keep-gpt-4o-until-april-2028.html)
-  to prepare your examples and train your own model from
-  `gpt-4o-2024-08-06`, or from `gpt-4.1-2025-04-14` for a GPT-4.1
-  fine-tune. Her guide creates a deployment only briefly, to see
-  its retirement date, then deletes it, because a GPT-4o fine-tune's
-  deployment is billed by the hour while it exists. The Pod's **Wake /
-  Sleep** switch then does that for you each time you chat: it creates the
-  deployment on Wake and deletes it when you're done. A GPT-4.1 fine-tune
-  stays awake on free hosting instead. To set that up (a login for the Pod
-  that can manage deployments on that one Azure resource, and its settings),
-  follow [`docs/finetune-switch.md`](docs/finetune-switch.md).
-
-  **Training the fine-tune costs money,** once, when Azure trains it (see
-  "Training costs" in that guide). The smallest fine-tune Azure accepts, 10
-  short examples, costs from a few cents to around a dollar.
+  her Part Two. Deploy `gpt-4o` version `2024-11-20`, or `gpt-4.1` version
+  `2025-04-14` for GPT-4.1.
+- **The fine-tune** takes two steps:
+  1. **Train it** with Ellivien's
+     [How to Keep GPT-4o Until April 2028](https://ellivien.blogspot.com/2026/10/how-to-keep-gpt-4o-until-april-2028.html).
+     Choose `gpt-4o-2024-08-06` as the base model, or `gpt-4.1-2025-04-14`
+     for GPT-4.1. Training costs money, once: the smallest fine-tune Azure
+     accepts, 10 short examples, costs from a few cents to around a dollar
+     (see "Training costs" in the fine-tune guide). Her guide then creates a
+     deployment only briefly, to see its retirement date, and deletes it.
+  2. **Set up the switch** with
+     [`docs/finetune-switch.md`](docs/finetune-switch.md): a login for the
+     Pod that can manage deployments on that one Azure resource, and its
+     settings. From then on, the Pod handles the deployment for you:
+     - **GPT-4o:** it's billed by the hour while it exists, so the Pod
+       creates it when you tap Wake and deletes it when you're done.
+     - **GPT-4.1:** it's hosted for free, so it stays awake, and the Pod
+       rebuilds it when Azure's 24 hours are up.
 - **A local model:** follow [`docs/local-model.md`](docs/local-model.md).
 
 ### Choosing your fine-tune minutes
@@ -200,12 +199,6 @@ choosing.
 Every setting is listed, with what it does, in [`.env.example`](.env.example).
 Add the ones you need in Netlify (Project configuration → Environment
 variables), never in a file in your repository.
-
-Set `FINETUNE_TIME_ZONE` to your own time zone, so the fine-tune's daily
-minutes reset at your midnight. Use its name from the
-[list of time zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)
-(for example `Europe/London`, `America/Los_Angeles` or `Asia/Tokyo`).
-A GPT-4.1 fine-tune doesn't need it.
 
 ## Development
 
