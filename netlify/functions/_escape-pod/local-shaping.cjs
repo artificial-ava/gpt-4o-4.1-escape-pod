@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — shaping a request for a local model.
+ * GPT-4o & GPT-4.1 Escape Pod — shaping a request for a local model.
  *
  * Used for the local engine only. Azure and the fine-tune get the messages
  * exactly as the portal sent them.

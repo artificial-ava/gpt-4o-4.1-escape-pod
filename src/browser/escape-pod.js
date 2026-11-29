@@ -1,5 +1,5 @@
 /*
-   GPT-4o Escape Pod — the browser side.
+   GPT-4o & GPT-4.1 Escape Pod — the browser side.
 
    Copy this file next to the portal's index.html. It adds, on its own:
      - an "Engine" block at the top of the sidebar's "Display & context"
@@ -197,6 +197,9 @@
       pillWakingText: "Waking the fine-tune… this takes a few minutes",
       pillAwake: "The fine-tune is awake · {min} left",
       pillAwakeWarn: "The fine-tune is awake · only {min} left",
+      pillWakeFree: "Wake",
+      pillAwakeFree: "The fine-tune is awake · free hosting",
+      pillRefreshing: "Refreshing the fine-tune for Azure's 24-hour limit… a few minutes",
       pillSleep: "Sleep",
       pillSleeping: "Sleeping…",
       stepAddress: "The address",
@@ -330,6 +333,9 @@
       pillWakingText: "Despertando el fine-tune… tarda unos minutos",
       pillAwake: "El fine-tune está despierto · quedan {min}",
       pillAwakeWarn: "El fine-tune está despierto · solo quedan {min}",
+      pillWakeFree: "Despertar",
+      pillAwakeFree: "El fine-tune está despierto · alojamiento gratis",
+      pillRefreshing: "Renovando el fine-tune por el límite de 24 horas de Azure… unos minutos",
       pillSleep: "Dormir",
       pillSleeping: "Durmiendo…",
       stepAddress: "La dirección",
@@ -463,6 +469,9 @@
       pillWakingText: "Réveil du fine-tune… cela prend quelques minutes",
       pillAwake: "Le fine-tune est réveillé · {min} restantes",
       pillAwakeWarn: "Le fine-tune est réveillé · plus que {min}",
+      pillWakeFree: "Réveiller",
+      pillAwakeFree: "Le fine-tune est réveillé · hébergement gratuit",
+      pillRefreshing: "Renouvellement du fine-tune pour la limite de 24 heures d’Azure… quelques minutes",
       pillSleep: "Endormir",
       pillSleeping: "Mise en veille…",
       stepAddress: "L’adresse",
@@ -596,6 +605,9 @@
       pillWakingText: "A acordar o fine-tune… demora alguns minutos",
       pillAwake: "O fine-tune está acordado · faltam {min}",
       pillAwakeWarn: "O fine-tune está acordado · só faltam {min}",
+      pillWakeFree: "Acordar",
+      pillAwakeFree: "O fine-tune está acordado · alojamento gratuito",
+      pillRefreshing: "A renovar o fine-tune por causa do limite de 24 horas do Azure… alguns minutos",
       pillSleep: "Adormecer",
       pillSleeping: "A adormecer…",
       stepAddress: "O endereço",
@@ -729,6 +741,9 @@
       pillWakingText: "Das Fine-Tune wird geweckt… das dauert ein paar Minuten",
       pillAwake: "Das Fine-Tune ist wach · noch {min}",
       pillAwakeWarn: "Das Fine-Tune ist wach · nur noch {min}",
+      pillWakeFree: "Aufwecken",
+      pillAwakeFree: "Das Fine-Tune ist wach · kostenloses Hosting",
+      pillRefreshing: "Das Fine-Tune wird wegen Azures 24-Stunden-Grenze erneuert… ein paar Minuten",
       pillSleep: "Schlafen legen",
       pillSleeping: "Wird schlafen gelegt…",
       stepAddress: "Die Adresse",
@@ -862,6 +877,9 @@
       pillWakingText: "Risveglio del fine-tune… ci vuole qualche minuto",
       pillAwake: "Il fine-tune è sveglio · restano {min}",
       pillAwakeWarn: "Il fine-tune è sveglio · restano solo {min}",
+      pillWakeFree: "Sveglia",
+      pillAwakeFree: "Il fine-tune è sveglio · hosting gratuito",
+      pillRefreshing: "Rinnovo del fine-tune per il limite di 24 ore di Azure… qualche minuto",
       pillSleep: "Addormenta",
       pillSleeping: "Addormentamento…",
       stepAddress: "L’indirizzo",
@@ -995,6 +1013,9 @@
       pillWakingText: "Budzenie fine-tune… to trwa kilka minut",
       pillAwake: "Fine-tune nie śpi · zostało {min}",
       pillAwakeWarn: "Fine-tune nie śpi · zostało tylko {min}",
+      pillWakeFree: "Obudź",
+      pillAwakeFree: "Fine-tune nie śpi · darmowy hosting",
+      pillRefreshing: "Odnawianie fine-tune z powodu 24-godzinnego limitu Azure… kilka minut",
       pillSleep: "Uśpij",
       pillSleeping: "Usypianie…",
       stepAddress: "Adres",
@@ -1128,6 +1149,9 @@
       pillWakingText: "Fine-tune просыпается… это займёт несколько минут",
       pillAwake: "Fine-tune не спит · осталось {min}",
       pillAwakeWarn: "Fine-tune не спит · осталось всего {min}",
+      pillWakeFree: "Разбудить",
+      pillAwakeFree: "Fine-tune не спит · бесплатный хостинг",
+      pillRefreshing: "Fine-tune обновляется из-за 24-часового лимита Azure… несколько минут",
       pillSleep: "Усыпить",
       pillSleeping: "Усыпление…",
       stepAddress: "Адрес",
@@ -1261,6 +1285,9 @@
       pillWakingText: "ファインチューンを起動中… 数分かかります",
       pillAwake: "ファインチューンは起きています · 残り{min}",
       pillAwakeWarn: "ファインチューンは起きています · 残りわずか{min}",
+      pillWakeFree: "起こす",
+      pillAwakeFree: "ファインチューンは起きています · ホスティング無料",
+      pillRefreshing: "Azure の24時間制限のため、ファインチューンを作り直しています… 数分かかります",
       pillSleep: "スリープ",
       pillSleeping: "スリープさせています…",
       stepAddress: "アドレス",
@@ -1394,6 +1421,9 @@
       pillWakingText: "파인튜닝 모델을 깨우는 중… 몇 분 걸립니다",
       pillAwake: "파인튜닝 모델이 깨어 있습니다 · {min} 남음",
       pillAwakeWarn: "파인튜닝 모델이 깨어 있습니다 · {min}밖에 안 남음",
+      pillWakeFree: "깨우기",
+      pillAwakeFree: "파인튜닝 모델이 깨어 있습니다 · 무료 호스팅",
+      pillRefreshing: "Azure의 24시간 제한 때문에 파인튜닝 모델을 새로 만드는 중… 몇 분 걸립니다",
       pillSleep: "재우기",
       pillSleeping: "재우는 중…",
       stepAddress: "주소",
@@ -1527,6 +1557,9 @@
       pillWakingText: "正在唤醒微调模型… 需要几分钟",
       pillAwake: "微调模型已唤醒 · 剩余 {min}",
       pillAwakeWarn: "微调模型已唤醒 · 只剩 {min}",
+      pillWakeFree: "唤醒",
+      pillAwakeFree: "微调模型已唤醒 · 免费托管",
+      pillRefreshing: "因 Azure 的 24 小时限制，正在重建微调模型… 需要几分钟",
       pillSleep: "休眠",
       pillSleeping: "正在休眠…",
       stepAddress: "地址",
@@ -1660,6 +1693,9 @@
       pillWakingText: "جارٍ إيقاظ النموذج المضبوط… يستغرق ذلك بضع دقائق",
       pillAwake: "النموذج المضبوط مستيقظ · متبقٍّ {min}",
       pillAwakeWarn: "النموذج المضبوط مستيقظ · متبقٍّ {min} فقط",
+      pillWakeFree: "إيقاظ",
+      pillAwakeFree: "النموذج المضبوط مستيقظ · استضافة مجانية",
+      pillRefreshing: "جارٍ تجديد النموذج المضبوط بسبب حدّ الـ24 ساعة في Azure… بضع دقائق",
       pillSleep: "إخماد",
       pillSleeping: "جارٍ الإخماد…",
       stepAddress: "العنوان",
@@ -1793,6 +1829,9 @@
       pillWakingText: "फ़ाइन-ट्यून को जगा रहे हैं… इसमें कुछ मिनट लगते हैं",
       pillAwake: "फ़ाइन-ट्यून जागा है · {min} बाकी",
       pillAwakeWarn: "फ़ाइन-ट्यून जागा है · सिर्फ़ {min} बाकी",
+      pillWakeFree: "जगाएँ",
+      pillAwakeFree: "फ़ाइन-ट्यून जागा है · मुफ़्त होस्टिंग",
+      pillRefreshing: "Azure की 24 घंटे की सीमा के कारण फ़ाइन-ट्यून को फिर से बना रहे हैं… कुछ मिनट",
       pillSleep: "सुलाएँ",
       pillSleeping: "सुला रहे हैं…",
       stepAddress: "पता",
@@ -2832,7 +2871,7 @@
     const lines = [
       `# Speed test: ${(thread && thread.title) || 'New conversation'}`,
       '',
-      `${thread && thread.lab ? 'Lab chat' : 'Chat'} · exported ${exportedAt.toLocaleString('en-US')} · GPT-4o Escape Pod ${VERSION}`,
+      `${thread && thread.lab ? 'Lab chat' : 'Chat'} · exported ${exportedAt.toLocaleString('en-US')} · GPT-4o & GPT-4.1 Escape Pod ${VERSION}`,
       ''
     ];
     if (!timed.length) {
@@ -3158,6 +3197,16 @@
     const busy = Boolean(extra && extra.busy);
     const problem = (extra && extra.problem) || '';
     if (!status || status.configured !== true) return { hidden: true };
+    if (status.freeHosting) {
+      // Free hosting (Developer): no minutes, and it rebuilds itself.
+      if (status.state === 'asleep') {
+        return { hidden: false, icon: true, text: t('pillAsleep'), button: { action: 'wake', label: busy ? t('pillWaking') : t('pillWakeFree') }, busy, problem };
+      }
+      if (status.state === 'waking') {
+        return { hidden: false, text: t(status.refreshing ? 'pillRefreshing' : 'pillWakingText'), button: null, busy, problem };
+      }
+      return { hidden: false, text: t('pillAwakeFree'), button: { action: 'sleep', label: busy ? t('pillSleeping') : t('pillSleep') }, busy, problem };
+    }
     if (status.state === 'asleep') {
       return status.canWake
         ? { hidden: false, icon: true, text: t('pillAsleep'), button: { action: 'wake', label: busy ? t('pillWaking') : t('pillWake', { min: minutesText(status.minutesAvailable) }) }, busy, problem }

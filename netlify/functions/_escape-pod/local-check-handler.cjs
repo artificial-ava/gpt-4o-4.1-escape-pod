@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — the "Check the local model" route
+ * GPT-4o & GPT-4.1 Escape Pod — the "Check the local model" route
  * (escape-pod-local-check.mjs). GET → { ok, steps: [{ name, state, detail }],
  * models? }, state being ok, fail, wait or unknown. Signed-in only on
  * Password + KV portals, like the Pod's other routes.

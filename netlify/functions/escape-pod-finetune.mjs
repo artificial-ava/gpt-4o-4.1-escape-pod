@@ -1,5 +1,5 @@
 // netlify/functions/escape-pod-finetune.mjs
-// GPT-4o Escape Pod: wake, sleep and status for the Azure fine-tune.
+// GPT-4o & GPT-4.1 Escape Pod: wake, sleep and status for the Azure fine-tune.
 // The work is in _escape-pod/finetune-handler.cjs.
 import { createRequire } from 'node:module';
 

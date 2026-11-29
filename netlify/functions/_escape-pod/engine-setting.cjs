@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — which engine the companion's replies use.
+ * GPT-4o & GPT-4.1 Escape Pod — which engine the companion's replies use.
  *
  *   - Password + KV portal: the choice made in Settings, saved in the
  *     portal's Cloudflare store so every device follows it. Until something

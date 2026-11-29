@@ -4,6 +4,11 @@ Azure offers the unchanged `gpt-4o-2024-11-20`, which Microsoft lists as
 retiring on 14 April 2027. This guide connects it to your portal through the
 Pod.
 
+**For GPT-4.1,** the steps are the same: deploy `gpt-4.1` version
+`2025-04-14` instead (also listed as retiring on 14 April 2027), and use its
+deployment name below. The speed-test export then shows
+`gpt-4.1-2025-04-14`.
+
 ## 1. Create the Azure deployment with Ellivien's guide
 
 Follow Ellivien's

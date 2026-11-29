@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — sign-in check.
+ * GPT-4o & GPT-4.1 Escape Pod — sign-in check.
  *
  * Works the same way as the Ellivien portal's Password + KV version: the
  * browser sends the signed token it got from auth-check as

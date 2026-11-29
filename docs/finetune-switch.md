@@ -1,10 +1,15 @@
 # Setting up the fine-tune's Wake / Sleep switch
 
-Azure bills a fine-tuned deployment by the hour for as long as it exists,
-even when nobody is chatting. So the Pod never leaves one running: **Wake**
-creates the deployment, and it's deleted again after a few quiet minutes or
-when the day's minutes run out. Your fine-tuned model itself is never
-touched; only the deployment comes and goes.
+Azure bills a GPT-4o fine-tune's deployment by the hour for as long as it
+exists, even when nobody is chatting. So the Pod never leaves one running:
+**Wake** creates the deployment, and it's deleted again after a few quiet
+minutes or when the day's minutes run out. Your fine-tuned model itself is
+never touched; only the deployment comes and goes.
+
+A **GPT-4.1 fine-tune** works differently: it can use Azure's free
+**Developer** deployment type, and the Pod keeps it running for you. See
+[GPT-4.1: free hosting](#gpt-41-free-hosting) below. Everything else in this
+guide is the same for both.
 
 To do that, the Pod needs its own Azure login with permission to create and
 delete deployments, on your fine-tune's Azure resource only. This guide sets
@@ -13,7 +18,13 @@ that up. It needs the **Password + KV Sync** version of the portal.
 **Before you start,** train your fine-tune with Ellivien's
 [How to Keep GPT-4o Until April 2028](https://ellivien.blogspot.com/2026/10/how-to-keep-gpt-4o-until-april-2028.html).
 You need the finished model, and its Azure resource (the one the model was
-trained in).
+trained in). For a GPT-4.1 fine-tune, follow the same guide but choose
+`gpt-4.1-2025-04-14` as the base model.
+
+**If creating the fine-tune gives a 404 error:** in
+[ai.azure.com](https://ai.azure.com), switch off the **New Foundry** toggle
+at the top to use the classic view, and create it there. That's what worked
+when we tested a GPT-4.1 fine-tune in November 2026.
 
 All of this is done in your web browser. Nothing here costs money; the first
 cost is when you tap **Wake**.
@@ -72,7 +83,8 @@ nothing else in your Azure account.
 2. In [ai.azure.com](https://ai.azure.com), open the project for this
    resource and find your fine-tuned model (under Fine-tuning, or Models).
    Copy its full name, which looks like
-   `gpt-4o-2024-08-06.ft-…` → `FINETUNE_MODEL`.
+   `gpt-4o-2024-08-06.ft-…` or `gpt-4.1-2025-04-14.ft-…` →
+   `FINETUNE_MODEL`.
 
 ## 4. Optional: your own content filter
 
@@ -114,7 +126,7 @@ FINETUNE_TIME_ZONE=America/New_York
 ```
 
 - `FINETUNE_TIME_ZONE` is your own time zone, so the day's minutes reset at
-  your midnight.
+  your midnight. A GPT-4.1 fine-tune has no minutes, so it doesn't need it.
 - Add `FINETUNE_RAI_POLICY` if you did step 4, and the minutes settings if
   you want something other than 30 a day (see "Choosing your fine-tune
   minutes" in the README).
@@ -148,14 +160,64 @@ Then redeploy your portal so it picks them up.
    starts with your fine-tune's name.
 5. Tap **Sleep** when you're done, or let it sleep by itself after the quiet
    minutes (10 by default). The automatic sleep runs only on your published
-   site, so on a preview deploy, tap Sleep yourself.
+   site, so on a preview deploy, tap Sleep yourself. (A GPT-4.1 fine-tune on
+   Developer doesn't sleep by itself: it stays awake until you tap Sleep. Its
+   rebuilds and refreshes also run only on your published site.)
 6. Afterwards, check in [ai.azure.com](https://ai.azure.com) that the
    fine-tune's project lists no deployments. That confirms it's asleep and
    not billing.
 
 As a safety net, the Pod checks every minute and, every 15 minutes while the
-fine-tune should be asleep, deletes its deployment if it finds one still
-there, so a forgotten one can't keep billing.
+fine-tune should be asleep (GPT-4.1 on Developer included), deletes its
+deployment if it finds one still there, so a forgotten one can't keep
+billing.
+
+## GPT-4.1: free hosting
+
+When `FINETUNE_MODEL` starts with `gpt-4.1`, the Pod uses Azure's
+**Developer** deployment type, at 50K tokens a minute. Developer has no
+hourly hosting fee: you pay only for the tokens in each message. Microsoft
+offers it for GPT-4.1 fine-tunes (including `gpt-4.1-mini`), not for GPT-4o
+ones.
+
+Developer has two catches:
+
+- **Azure may remove the deployment 24 hours after it's created.** Your
+  fine-tuned model isn't affected; only the deployment goes, and it can be
+  made again.
+- **No uptime guarantee, and no promise about which region your data stays
+  in.** If you need either, set `FINETUNE_SKU` to `Standard` (see below), and
+  the minutes and sleep work as for GPT-4o.
+
+So with Developer, the Pod works differently:
+
+- **No minutes, and no sleeping when quiet.** Tap **Wake** once, and it stays
+  awake until you tap **Sleep**. The pill says "The fine-tune is awake · free
+  hosting".
+- **It rebuilds itself.** Every 5 minutes the Pod checks the deployment is
+  still there, and if Azure removed it, makes it again. If a message finds it
+  missing, the Pod rebuilds it within a minute. A rebuild takes a few
+  minutes (5 to 6 in our test).
+- **It refreshes during a quiet spell.** Once the deployment is 20 hours old
+  and nobody has chatted for 30 minutes, the Pod rebuilds it, so the 24 hours
+  start again while you're not using it. The pill says it's refreshing.
+- **A message sent while it's asleep wakes it,** and tells you it's on its
+  way.
+
+The settings in step 5 are the same, without `FINETUNE_TIME_ZONE` or the
+minutes. To change the speed, add `FINETUNE_CAPACITY` (in thousands of
+tokens a minute; 50 unless set).
+
+**Make one deployment yourself to see its date?** You can, like Ellivien's
+guide does, but delete it before you set up the Pod, or give it a different
+name from the Pod's. While the Pod's fine-tune is asleep, its safety check
+deletes any deployment with the Pod's name, so a forgotten one can't keep
+running.
+
+**Choosing the type yourself:** `FINETUNE_SKU` overrides all of this. Set it
+to `Developer` for free hosting, or to `Standard` or `GlobalStandard` for the
+hourly kind with minutes and sleep. Only the type decides, so the Pod never
+rebuilds anything on its own that bills by the hour.
 
 ## A note on the client secret
 

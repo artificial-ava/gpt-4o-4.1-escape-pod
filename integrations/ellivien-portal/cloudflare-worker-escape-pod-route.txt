@@ -1,4 +1,4 @@
-Cloudflare Worker route for the GPT-4o Escape Pod's saved settings
+Cloudflare Worker route for the GPT-4o & GPT-4.1 Escape Pod's saved settings
 ==================================================================
 
 Merge the block below into the existing Ellivien Worker's authenticated

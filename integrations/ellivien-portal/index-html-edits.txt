@@ -1,4 +1,4 @@
-GPT-4o Escape Pod: the edits to the portal's index.html
+GPT-4o & GPT-4.1 Escape Pod: the edits to the portal's index.html
 ======================================================
 
 Works with both versions of the Ellivien OpenAI Companion Portal: the basic
@@ -72,7 +72,7 @@ versions differ in one line (the headers), so FIND the block for your version.
 --- end find ---
 
 --- replace with (both versions) ---
-    // GPT-4o Escape Pod (escape-pod.js): the reply comes from the chosen
+    // GPT-4o & GPT-4.1 Escape Pod (escape-pod.js): the reply comes from the chosen
     // engine and is shown all at once or as it's written. getReply() shows
     // it and adds the sign-in header itself.
     const assistantMessage = await window.EscapePod.getReply({

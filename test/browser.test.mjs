@@ -407,6 +407,19 @@ test('the fine-tune pill: asleep, no minutes, waking, awake, nearly out, not set
   assert.equal(pillView({ configured: true, state: 'asleep', canWake: true, minutesAvailable: 30 }, { busy: true }).button.label, 'Waking…');
 });
 
+test('the fine-tune pill with free hosting: no minutes, plain Wake, and a refreshing note', () => {
+  const { pillView } = loadPod()._internals;
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const free = { configured: true, freeHosting: true };
+  assert.deepEqual(plain(pillView({ ...free, state: 'asleep', canWake: true }).button), { action: 'wake', label: 'Wake' });
+  assert.match(pillView({ ...free, state: 'waking' }).text, /Waking the fine-tune/);
+  assert.match(pillView({ ...free, state: 'waking', refreshing: true }).text, /24-hour limit/);
+  const awake = pillView({ ...free, state: 'awake' });
+  assert.equal(awake.text, 'The fine-tune is awake · free hosting');
+  assert.deepEqual(plain(awake.button), { action: 'sleep', label: 'Sleep' });
+  assert.equal(awake.warn, undefined);
+});
+
 test('the reply-style button: saved per device, and lockable for speed-test mode', () => {
   const storage = fakeStorage();
   const pod = loadPod({ storage });

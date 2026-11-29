@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — streaming a reply to the browser.
+ * GPT-4o & GPT-4.1 Escape Pod — streaming a reply to the browser.
  *
  * What the browser receives (Server-Sent Events):
  *   event: meta      { engine, route, deployment, model }  who is answering
@@ -215,6 +215,7 @@ function readResponsesChunk(chunk, state) {
  * Returns a ReadableStream of Server-Sent Events for one reply.
  * options: target (from engines.engineTarget), body (a Chat Completions body),
  * signal (the browser's request signal), fetcher, wait, onFinetuneAnswered,
+ * onFinetuneMissing (Azure says the fine-tune's deployment isn't there),
  * and, for tests, pingMs, deadlineMs, startedAtMs.
  */
 function createReplyStream(options) {
@@ -300,6 +301,11 @@ function createReplyStream(options) {
     }
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
+      if (data?.errorCode === 'finetune_waking' && options.onFinetuneMissing) {
+        await Promise.resolve()
+          .then(options.onFinetuneMissing)
+          .catch((error) => console.warn(`[escape-pod] missing fine-tune not recorded: ${error.message}`));
+      }
       await finish(errorPayload(response.status, data, answered));
       return;
     }

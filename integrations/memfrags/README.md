@@ -36,7 +36,7 @@ files your `openai-proxy` already uses:
 ```js
 'use strict';
 
-// GPT-4o Escape Pod hooks, with Ellivien MemFrags connected.
+// GPT-4o & GPT-4.1 Escape Pod hooks, with Ellivien MemFrags connected.
 const { withMemFrags } = require('./memfrags.cjs');
 
 // The same MemFrags files your openai-proxy uses (adjust these two paths):

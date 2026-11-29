@@ -1,4 +1,4 @@
-GPT-4o Escape Pod
+GPT-4o & GPT-4.1 Escape Pod
 Copyright 2026 artificial-ava (https://github.com/artificial-ava)
 
 This project is an add-on designed for the Ellivien OpenAI Companion Portal,
@@ -26,6 +26,6 @@ installed in. The tests include MemFrags' src/memory-fragment-utils.cjs
 unchanged (test/fixtures/memfrags/memory-fragment-utils.cjs), used only by
 the tests.
 
-The GPT-4o Escape Pod is not affiliated with or endorsed by OpenAI or
+The GPT-4o & GPT-4.1 Escape Pod is not affiliated with or endorsed by OpenAI or
 Microsoft. "Ellivien" is named only to describe the portal this add-on is
 built for.

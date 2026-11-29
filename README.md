@@ -1,24 +1,31 @@
-# GPT-4o Escape Pod
+# GPT-4o & GPT-4.1 Escape Pod
 
 An open-source add-on for the
 [Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal)
-that lets a companion on GPT-4o run on four engines — **OpenAI**, **Azure OpenAI**, 
+that lets a companion on GPT-4o or GPT-4.1 run on four engines — **OpenAI**, **Azure OpenAI**, 
 **an Azure fine-tune** or **a local model on your own computer** — chosen from 
 the portal's Settings, with a **Lab** for testing local models.
 
 ## Why
 
-OpenAI has announced that GPT-4o leaves its API on 14 January 2027. The Pod
-gives a companion somewhere to go, without changing the portal's chats,
-prompt, sign-in or sync.
+OpenAI has announced that GPT-4o and GPT-4.1 leave its API on 14 January
+2027. The Pod gives a companion somewhere to go, without changing the
+portal's chats, prompt, sign-in or sync.
 
-**Azure** offers the unchanged `gpt-4o-2024-11-20` with a listed retirement 
-of 14 April 2027.
+**Azure** offers the unchanged `gpt-4o-2024-11-20` and `gpt-4.1` (version
+`2025-04-14`), both with a listed retirement of 14 April 2027.
 
 **An Azure fine-tune** of `gpt-4o-2024-08-06` is your own copy of the model. 
 Once created, fine-tuned deployments have shown a retirement date of April 
 2028 in Azure, later than Microsoft's public table (1 October 2027). Check 
 the date your own deployment shows before relying on it.
+
+**An Azure fine-tune of GPT-4.1** (`gpt-4.1-2025-04-14`) has also shown April
+2028 once deployed, and it can be hosted for free: Azure's **Developer**
+deployment type has no hourly fee, only the per-token cost of each message.
+The catch is that Azure may remove a Developer deployment 24 hours after it's
+created, so the Pod rebuilds it for you (see below). Developer works for
+GPT-4.1 fine-tunes, not GPT-4o ones.
 
 (Dates checked 27 November 2026. They can change, so check the links and 
 the date on your own fine-tune deployment before relying on them.)
@@ -26,7 +33,7 @@ the date on your own fine-tune deployment before relying on them.)
 Once the API is gone, a **local model** is where your companion can go next. 
 It runs on your own computer, so nothing retires it, and you can fine-tune it
 to be your companion. But first, you have to pick which local model you will 
-use. The Lab section of the GPT-4o Escape Pod gives you the ideal place to 
+use. The Lab section of the Escape Pod gives you the ideal place to 
 experiment with different local models and choose which one will work best. 
 
 ## What you get
@@ -37,11 +44,18 @@ experiment with different local models and choose which one will work best.
 - **Replies: All at once or As it's written,** for every  engine, OpenAI 
   included. With As it's written, the words appear as they arrive. With All 
   at once, the whole reply appears when it's finished.
-- **A Wake / Sleep switch for the fine-tune.** Azure bills a fine-tuned
-  deployment by the hour while it exists, so the Pod creates it when you wake
-  it and deletes it when you're done: after a few quiet minutes, or when the
-  day's minutes run out. A daily allowance (30 minutes, rolling over to at
-  most 60) keeps the cost predictable.
+- **A Wake / Sleep switch for the fine-tune.** Azure bills a GPT-4o
+  fine-tune's deployment by the hour while it exists, so the Pod creates it
+  when you wake it and deletes it when you're done: after a few quiet
+  minutes, or when the day's minutes run out. A daily allowance (30 minutes,
+  rolling over to at most 60) keeps the cost predictable.
+- **Free hosting for a GPT-4.1 fine-tune.** The Pod recognises a GPT-4.1
+  fine-tune by its name and uses the free Developer deployment type. There
+  are no minutes and no sleeping when quiet: wake it once and it stays
+  awake. When Azure removes it after 24 hours, the Pod rebuilds it within a
+  few minutes, and once it's 20 hours old it refreshes it during a quiet
+  half hour, so the 24 hours start again while you're not chatting. A
+  message sent while it's asleep wakes it.
 - **A Lab to test the local model in.** Its own chats, prompt and engine, so
   you can try a model or a prompt without touching your main chats. Speed
   test mode times every reply, with the local model's own reading and
@@ -94,7 +108,7 @@ sync token. It adds no database, account, Worker or password of its own.
 Yes. Give this repository and a recoverable copy of your portal to a capable
 coding AI, then use this prompt:
 
-> Please add the GPT-4o Escape Pod to my existing Ellivien companion portal
+> Please add the GPT-4o & GPT-4.1 Escape Pod to my existing Ellivien companion portal
 > using this repository.
 >
 > Read `INSTALL-WITH-AI.md` and `integrations/ellivien-portal/README.md`
@@ -118,8 +132,8 @@ ZIP.
   include; on an older plan without them, there's simply no notification.
   PulseTap's own proactive messages don't go through the Pod: they always
   use PulseTap's own OpenAI model (`PULSETAP_MODEL`), whatever engine the
-  companion is on. If that model is GPT-4o, change it before OpenAI retires
-  GPT-4o on 14 January 2027.
+  companion is on. If that model is GPT-4o or GPT-4.1, change it before
+  OpenAI retires them on 14 January 2027.
 - **[Ellivien MemFrags](https://github.com/ellivien/ellivien-memfrags):** if
   your portal has it, connect it so replies through the Pod get your memory
   fragments too, laid out the fast way for a local model, with a MemFrags
@@ -137,10 +151,14 @@ ZIP.
   steps 1 to 6 to create the `gpt-4o-2024-11-20` deployment, then
   [`docs/azure.md`](docs/azure.md) to connect it through the Pod instead of
   her Part Two.
+- **GPT-4.1 on OpenAI or Azure:** the same steps, with `gpt-4.1` instead.
+  For OpenAI, set `OPENAI_MODEL=gpt-4.1` in Netlify. For Azure, deploy
+  `gpt-4.1` version `2025-04-14` (see [`docs/azure.md`](docs/azure.md)).
 - **The fine-tune:** follow Ellivien's
   [How to Keep GPT-4o Until April 2028](https://ellivien.blogspot.com/2026/10/how-to-keep-gpt-4o-until-april-2028.html)
   to prepare your examples and train your own model from
-  `gpt-4o-2024-08-06`. Her guide creates a deployment only briefly, to see
+  `gpt-4o-2024-08-06`, or from `gpt-4.1-2025-04-14` for a GPT-4.1
+  fine-tune. Her guide creates a deployment only briefly, to see
   its retirement date, then deletes it, because a fine-tuned deployment is
   billed by the hour while it exists. The Pod's **Wake / Sleep** switch then
   does that for you each time you chat: it creates the deployment on Wake and
@@ -150,6 +168,9 @@ ZIP.
 - **A local model:** follow [`docs/local-model.md`](docs/local-model.md).
 
 ### Choosing your fine-tune minutes
+
+These are for a GPT-4o fine-tune. A GPT-4.1 fine-tune on the free Developer
+type has no minutes, so it ignores them.
 
 Three settings decide how long the fine-tune can be awake:
 
@@ -179,6 +200,7 @@ variables), never in a file in your repository.
 
 Set `FINETUNE_TIME_ZONE` to your own time zone (for example
 `America/New_York`), so the fine-tune's daily minutes reset at your midnight.
+A GPT-4.1 fine-tune doesn't need it.
 
 ## Development
 

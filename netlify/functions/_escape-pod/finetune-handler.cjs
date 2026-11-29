@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — the fine-tune switch route (escape-pod-finetune.mjs).
+ * GPT-4o & GPT-4.1 Escape Pod — the fine-tune switch route (escape-pod-finetune.mjs).
  *
  * GET  → status: asleep / waking / awake, minutes, and when it sleeps.
  *        ?visible=1 also notes that the portal is open and visible.

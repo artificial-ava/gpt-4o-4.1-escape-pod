@@ -19,6 +19,13 @@ The first release.
   Wake and deletes it after it's been quiet or the day's minutes run out,
   with a daily allowance that rolls over, a check every minute, and a cleanup
   of its deployment if one is left behind while it should be asleep.
+- **GPT-4.1, and free hosting for a GPT-4.1 fine-tune.** GPT-4.1 works on
+  OpenAI and Azure like GPT-4o. A fine-tune whose name starts with
+  `gpt-4.1` uses Azure's Developer deployment type (no hourly fee) unless
+  `FINETUNE_SKU` says otherwise: no minutes and no sleeping when quiet; the
+  Pod rebuilds the deployment when Azure removes it after 24 hours,
+  refreshes it once it's 20 hours old during 30 quiet minutes, and a message
+  sent while it's asleep wakes it. Renamed the GPT-4o & GPT-4.1 Escape Pod.
 - **The local model, built for speed:** notes that change go next to the
   newest message, chunked trimming, warm-ups after each reply and when a chat
   opens, a wake-up ping while typing, and fixes for strict chat templates

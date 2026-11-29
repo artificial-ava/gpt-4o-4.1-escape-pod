@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — engine router.
+ * GPT-4o & GPT-4.1 Escape Pod — engine router.
  *
  * Decides where a companion's message goes and builds the request for it.
  *

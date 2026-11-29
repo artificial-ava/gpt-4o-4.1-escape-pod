@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — local-model warm-ups (escape-pod-local-warmup.mjs).
+ * GPT-4o & GPT-4.1 Escape Pod — local-model warm-ups (escape-pod-local-warmup.mjs).
  *
  * A local model can skip re-reading the start of a request that matches the
  * one before it. A warm-up uses that: right after each reply, and when a chat

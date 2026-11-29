@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping improve the GPT-4o Escape Pod.
+Thank you for helping improve the GPT-4o & GPT-4.1 Escape Pod.
 
 Before opening a pull request:
 

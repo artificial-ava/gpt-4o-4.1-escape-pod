@@ -1,5 +1,5 @@
 // netlify/functions/escape-pod-engine.mjs
-// GPT-4o Escape Pod: reads and saves which engine the companion's replies use.
+// GPT-4o & GPT-4.1 Escape Pod: reads and saves which engine the companion's replies use.
 // The work is in _escape-pod/engine-handler.cjs.
 import { createRequire } from 'node:module';
 

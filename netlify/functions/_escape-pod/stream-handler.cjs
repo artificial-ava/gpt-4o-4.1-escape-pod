@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — the streaming route's work, kept apart from the
+ * GPT-4o & GPT-4.1 Escape Pod — the streaming route's work, kept apart from the
  * Netlify function file (escape-pod-stream.mjs) so it can be tested directly.
  *
  * POST { messages, reasoningEffort?, verbosity?, engine?, memfrags? } → a
@@ -76,13 +76,36 @@ async function handleStream(req, options = {}) {
   // an asleep fine-tune gets a clear message instead of an Azure error, and
   // every message restarts its quiet timer.
   let onFinetuneAnswered = options.onFinetuneAnswered;
+  let onFinetuneMissing = null;
   if (engine === 'finetune' && finetune.controlConfig(env).configured) {
-    const deps = { env, storeFetcher: options.storeFetcher, now: options.now };
+    const deps = { env, storeFetcher: options.storeFetcher, azureFetcher: options.azureFetcher, now: options.now };
     let awake = true;
     try {
       awake = await finetune.isAwake(deps);
     } catch (error) {
       console.warn(`[escape-pod] fine-tune state unreadable, sending anyway: ${error.message}`);
+    }
+    if (!awake && finetune.controlConfig(env).freeHosting) {
+      // Free hosting (Developer): nothing bills by the hour, so a message
+      // wakes it instead of asking for a tap.
+      try {
+        await finetune.wake(deps);
+      } catch (error) {
+        if (error instanceof finetune.FinetuneControlError) {
+          return json(error.statusCode, {
+            error: error.message,
+            errorCode: error.code,
+            engine: 'finetune',
+            ...(error.params ? { params: error.params } : {})
+          });
+        }
+        throw error;
+      }
+      return json(409, {
+        error: 'The fine-tune is still waking up (it takes a few minutes). Try again in a moment.',
+        errorCode: 'finetune_waking',
+        engine: 'finetune'
+      });
     }
     if (!awake) {
       return json(409, {
@@ -95,6 +118,7 @@ async function handleStream(req, options = {}) {
       console.warn(`[escape-pod] fine-tune activity not recorded: ${error.message}`);
     });
     onFinetuneAnswered = () => finetune.markReady(deps);
+    onFinetuneMissing = () => finetune.noticeMissing(deps);
   }
 
   let messages = payload.messages;
@@ -125,6 +149,7 @@ async function handleStream(req, options = {}) {
     fetcher: options.fetcher,
     wait: options.wait,
     onFinetuneAnswered,
+    onFinetuneMissing,
     pingMs: options.pingMs,
     deadlineMs: options.deadlineMs,
     hangupWaitMs: options.hangupWaitMs,

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — saved settings, kept in the portal's existing
+ * GPT-4o & GPT-4.1 Escape Pod — saved settings, kept in the portal's existing
  * Cloudflare store (the PORTAL_STORAGE namespace behind its sync Worker).
  *
  * The Pod adds one route to that Worker, /api/escape-pod/<name>

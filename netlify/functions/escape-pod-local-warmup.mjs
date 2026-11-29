@@ -1,5 +1,5 @@
 // netlify/functions/escape-pod-local-warmup.mjs
-// GPT-4o Escape Pod: warm-ups for the local model. The page sends the chat so
+// GPT-4o & GPT-4.1 Escape Pod: warm-ups for the local model. The page sends the chat so
 // far right after each reply and when a chat opens, so the model has already
 // read it when the next message arrives.
 // The work is in _escape-pod/warmup-handler.cjs.

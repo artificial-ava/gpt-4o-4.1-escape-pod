@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — the place for other add-ons.
+ * GPT-4o & GPT-4.1 Escape Pod — the place for other add-ons.
  *
  * Add-ons such as Ellivien MemFrags and Ellivien Three-Tier Context add
  * their context inside the portal's own openai-proxy. Messages sent through

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — optional connector for Ellivien MemFrags
+ * GPT-4o & GPT-4.1 Escape Pod — optional connector for Ellivien MemFrags
  * (github.com/ellivien/ellivien-memfrags).
  *
  * Only for portals that already have MemFrags. Nothing calls this unless

@@ -464,6 +464,7 @@ function chat(deps, fetcher) {
     env: deps.env,
     fetcher,
     storeFetcher: deps.storeFetcher,
+    azureFetcher: deps.azureFetcher,
     now: deps.now,
     pingMs: 20,
     deadlineMs: 500
@@ -515,4 +516,194 @@ test('without the switch set up, the fine-tune engine is used like a plain deplo
   });
   const response = await handleStream(request, { env, fetcher: async () => answer(), pingMs: 20, deadlineMs: 500 });
   assert.match(await response.text(), /Hello!/);
+});
+
+// ── Free hosting (GPT-4.1 on Azure's Developer deployment type) ────────────
+
+// A made-up GPT-4.1 fine-tune; nothing here is a real model.
+const FREE_ENV = { ...ENV, FINETUNE_MODEL: 'gpt-4.1-2025-04-14.ft-test-model' };
+const HOUR = 60;
+
+test('a GPT-4.1 fine-tune defaults to Developer (free hosting, 50K tokens a minute); anything else stays GlobalStandard', () => {
+  for (const model of ['gpt-4.1-2025-04-14.ft-test', 'gpt-4.1-mini-2025-04-14.ft-test', 'GPT-4.1-nano-2025-04-14.ft-test']) {
+    const config = control.controlConfig({ ...ENV, FINETUNE_MODEL: model });
+    assert.deepEqual([config.sku, config.capacity, config.freeHosting], ['Developer', 50, true], model);
+  }
+  for (const model of ['gpt-4o-2024-08-06.ft-test', 'gpt-4o-mini-2024-07-18.ft-test', 'gpt-4.10-test', 'my-gpt-4.1']) {
+    const config = control.controlConfig({ ...ENV, FINETUNE_MODEL: model });
+    assert.deepEqual([config.sku, config.capacity, config.freeHosting], ['GlobalStandard', 8, false], model);
+  }
+});
+
+test('FINETUNE_SKU and FINETUNE_CAPACITY still win, so free hosting follows the deployment type, never the name alone', () => {
+  const standard = control.controlConfig({ ...FREE_ENV, FINETUNE_SKU: 'Standard' });
+  assert.deepEqual([standard.sku, standard.capacity, standard.freeHosting], ['Standard', 8, false]);
+  const own = control.controlConfig({ ...FREE_ENV, FINETUNE_CAPACITY: '20' });
+  assert.deepEqual([own.sku, own.capacity], ['Developer', 20]);
+  const set = control.controlConfig({ ...ENV, FINETUNE_SKU: 'developer' });
+  assert.equal(set.freeHosting, true, 'any capitals');
+});
+
+test('free hosting: wake creates a Developer deployment even with no minutes, and the status shows no minutes', async () => {
+  const { deps, azure, worker } = setup({ env: FREE_ENV });
+  await control.getStatus({ ...deps, visible: true });
+  worker.kv.set('escape-pod-finetune', JSON.stringify({ ...worker.read('finetune'), balance: 0 }));
+  const asleep = await control.getStatus(deps);
+  assert.deepEqual(asleep, { state: 'asleep', freeHosting: true, canWake: true, configured: true });
+  const woken = await control.wake(deps);
+  assert.equal(woken.state, 'waking');
+  assert.equal(woken.minutesLeft, undefined);
+  const body = JSON.parse(azure.armCalls('PUT')[0].body);
+  assert.deepEqual(body.sku, { name: 'Developer', capacity: 50 });
+  assert.equal(body.properties.model.name, 'gpt-4.1-2025-04-14.ft-test-model');
+});
+
+test('free hosting: it never sleeps when quiet or for minutes', async () => {
+  const { deps, azure, advance } = setup({ env: FREE_ENV });
+  await control.wake(deps);
+  await control.markReady(deps);
+  for (let i = 0; i < 6; i += 1) {
+    advance(HOUR);
+    await control.tick(deps);
+  }
+  assert.equal(azure.armCalls('DELETE').length, 0);
+  assert.equal((await control.getStatus(deps)).state, 'awake');
+});
+
+test('free hosting: when Azure removes it, the check rebuilds it within 5 minutes', async () => {
+  const { deps, azure, advance } = setup({ env: FREE_ENV });
+  await control.wake(deps);
+  await control.markReady(deps);
+  advance(10);
+  azure.setState(null); // Azure's 24-hour removal
+  const actions = [];
+  for (let i = 0; i < 5; i += 1) {
+    advance(1);
+    actions.push((await control.tick(deps)).action);
+  }
+  assert.deepEqual(actions.filter((a) => a !== 'none'), ['rebuilt']);
+  assert.equal(azure.exists(), true);
+  assert.equal(azure.armCalls('PUT').length, 2);
+  const status = await control.getStatus(deps);
+  assert.equal(status.state, 'waking');
+  assert.equal(status.refreshing, undefined);
+});
+
+test('free hosting: it doesn’t check Azure during the first minutes of a wake', async () => {
+  const { deps, azure, advance } = setup({ env: FREE_ENV });
+  await control.wake(deps);
+  const before = azure.armCalls('GET').length;
+  for (let i = 0; i < 10; i += 1) {
+    advance(1);
+    assert.equal((await control.tick(deps)).action, 'none');
+  }
+  assert.equal(azure.armCalls('GET').length, before);
+});
+
+test('free hosting: at 20 hours old it refreshes during 30 quiet minutes, never while it’s being used', async () => {
+  const { deps, azure, advance, worker } = setup({ env: FREE_ENV });
+  await control.wake(deps);
+  await control.markReady(deps);
+  advance(20 * HOUR - 10);
+  await control.touch(deps); // a message 10 minutes before the 20 hours
+  advance(10);
+  assert.notEqual((await control.tick(deps)).action, 'refreshing', 'used 10 minutes ago');
+  advance(20);
+  const refresh = await control.tick(deps);
+  assert.equal(refresh.action, 'refreshing');
+  assert.equal(azure.exists(), false);
+  const status = await control.getStatus(deps);
+  assert.deepEqual([status.state, status.refreshing], ['waking', true]);
+  advance(1);
+  assert.equal((await control.tick(deps)).action, 'refreshed');
+  assert.equal(azure.exists(), true);
+  assert.equal(worker.read('finetune').awake.startedAt, deps.now(), 'the 24 hours start again');
+  assert.equal(azure.armCalls('PUT').length, 2);
+});
+
+test('free hosting: a refresh waits while Azure is still deleting, then creates it', async () => {
+  const { deps, azure, advance } = setup({ env: FREE_ENV });
+  await control.wake(deps);
+  await control.markReady(deps);
+  advance(21 * HOUR);
+  assert.equal((await control.tick(deps)).action, 'refreshing');
+  azure.setState('Deleting');
+  advance(1);
+  assert.equal((await control.tick(deps)).action, 'waiting');
+  assert.equal(azure.armCalls('PUT').length, 1);
+  azure.setState(null);
+  advance(1);
+  assert.equal((await control.tick(deps)).action, 'refreshed');
+});
+
+test('free hosting: a first answer during a refresh doesn’t mark it awake early', async () => {
+  const { deps, advance } = setup({ env: FREE_ENV });
+  await control.wake(deps);
+  await control.markReady(deps);
+  advance(21 * HOUR);
+  await control.tick(deps);
+  await control.markReady(deps);
+  assert.equal((await control.getStatus(deps)).refreshing, true);
+});
+
+test('free hosting: sleep still works, and while asleep the check removes a deployment the Pod doesn’t know about', async () => {
+  const { deps, azure, advance } = setup({ env: FREE_ENV });
+  await control.wake(deps);
+  await control.sleep('manual', deps);
+  assert.equal(azure.exists(), false);
+  azure.setState('Succeeded');
+  advance(16);
+  assert.equal((await control.tick(deps)).action, 'deleted-stray');
+  assert.equal(azure.exists(), false);
+});
+
+test('free hosting: a message while asleep wakes it and says it’s waking up', async () => {
+  const { deps, azure } = setup({ env: FREE_ENV });
+  let sent = 0;
+  const response = await chat(deps, async () => {
+    sent += 1;
+    return answer();
+  });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).errorCode, 'finetune_waking');
+  assert.equal(sent, 0);
+  assert.equal(azure.armCalls('PUT').length, 1);
+  assert.equal((await control.getStatus(deps)).state, 'waking');
+});
+
+test('not free hosting: a message while asleep never wakes it', async () => {
+  const { deps, azure } = setup({ env: { ...FREE_ENV, FINETUNE_SKU: 'GlobalStandard' } });
+  const response = await chat(deps, async () => answer());
+  assert.equal((await response.json()).errorCode, 'finetune_asleep');
+  assert.equal(azure.armCalls('PUT').length, 0);
+});
+
+test('free hosting: a chat that finds the deployment gone gets it rebuilt on the next check', async () => {
+  const { deps, azure, advance } = setup({ env: FREE_ENV });
+  await control.wake(deps);
+  await control.markReady(deps);
+  advance(2);
+  await control.tick(deps);
+  azure.setState(null);
+  advance(1);
+  const response = await chat(deps, async () =>
+    new Response(JSON.stringify({ error: { code: 'DeploymentNotFound' } }), { status: 404 })
+  );
+  assert.match(await response.text(), /finetune_waking/);
+  advance(1);
+  assert.equal((await control.tick(deps)).action, 'rebuilt');
+  assert.equal(azure.exists(), true);
+});
+
+test('not free hosting: a missing deployment is never rebuilt by the check', async () => {
+  const env = { ...ENV, FINETUNE_DAILY_MINUTES: '600', FINETUNE_MAX_MINUTES: '600', FINETUNE_IDLE_MINUTES: '600' };
+  const { deps, azure, advance } = setup({ env });
+  await control.wake(deps);
+  await control.markReady(deps);
+  azure.setState(null);
+  for (let i = 0; i < 30; i += 1) {
+    advance(1);
+    await control.tick(deps);
+  }
+  assert.equal(azure.armCalls('PUT').length, 1);
 });

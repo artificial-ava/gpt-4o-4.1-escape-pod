@@ -1,6 +1,6 @@
 # Release acceptance test
 
-The GPT-4o Escape Pod isn't ready for a release just because its tests pass.
+The GPT-4o & GPT-4.1 Escape Pod isn't ready for a release just because its tests pass.
 A release candidate must also pass a clean-room install and the owner's own
 checks on a live test site.
 
@@ -45,6 +45,10 @@ On the test site:
 5. **The fine-tune:** Wake creates the deployment, the pill counts down, and
    it sleeps by itself after the quiet minutes; Azure then shows the
    deployment gone. The day's minutes are counted in `FINETUNE_TIME_ZONE`.
+   With a GPT-4.1 fine-tune (Developer): Azure shows a Developer deployment,
+   the pill says "free hosting" with no minutes, it stays awake when quiet,
+   and after deleting the deployment in Azure, the Pod makes it again within
+   about 5 minutes.
 6. With PulseTap installed, a phone gets the "awake" notification when the
    fine-tune is ready.
 7. **The local model:** "Check the local model" passes every step; with the

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * GPT-4o Escape Pod — the fine-tune switch.
+ * GPT-4o & GPT-4.1 Escape Pod — the fine-tune switch.
  *
  * Azure bills a fine-tuned deployment by the hour for as long as it EXISTS,
  * so "awake" means the deployment exists and "asleep" means it has been
@@ -18,6 +18,19 @@
  * Every 15 minutes while asleep, the check also deletes any fine-tune
  * deployment the saved state doesn't know about, so a lost state can never
  * leave it billing.
+ *
+ * Free hosting (GPT-4.1): Azure's Developer deployment type has no hourly
+ * fee, only per-token charges, but Azure may remove each deployment 24
+ * hours after it's created. When FINETUNE_SKU is Developer (the default for
+ * a FINETUNE_MODEL that starts with gpt-4.1), there are no minutes and no
+ * sleeping when quiet. Instead, while awake, the scheduled check:
+ *   - rebuilds the deployment when Azure has removed it (checked every 5
+ *     minutes, or on the next minute after a chat found it missing);
+ *   - refreshes it once it is 20 hours old and nobody has used it for 30
+ *     minutes, so the 24-hour limit resets during a quiet spell.
+ * A message sent while it's asleep wakes it. Only the deployment type
+ * decides this, never the model name alone, so nothing that bills by the
+ * hour is ever woken without a tap.
  *
  * Azure sign-in: an app registration (FINETUNE_TENANT_ID, _CLIENT_ID,
  * _CLIENT_SECRET) with permission to manage deployments on the fine-tune's
@@ -42,6 +55,11 @@ const SEEN_RECENTLY_MS = 45 * 1000;
 // seconds, for up to 12 minutes, whether the woken fine-tune answers.
 const WATCH_LIMIT_MS = 12 * MINUTE;
 const WATCH_INTERVAL_MS = 15 * 1000;
+// Free hosting (Developer deployments).
+const FREE_CHECK_MS = 5 * MINUTE;
+const FREE_REFRESH_AGE_MS = 20 * 60 * MINUTE;
+const FREE_REFRESH_QUIET_MINUTES = 30;
+const FREE_DEFAULT_CAPACITY = 50;
 
 // `params` carries a message's details, so the page can show it in the
 // portal's chosen language.
@@ -75,6 +93,17 @@ function validTimeZone(name) {
   }
 }
 
+// GPT-4.1 fine-tunes (gpt-4.1, -mini, -nano) can use Azure's Developer
+// deployment type, which has no hourly hosting fee. Anything else defaults
+// to GlobalStandard, which does.
+function defaultSku(model) {
+  return /^gpt-4\.1(?![0-9])/i.test(String(model || '').trim()) ? 'Developer' : 'GlobalStandard';
+}
+
+function isFreeHosting(sku) {
+  return String(sku || '').trim().toLowerCase() === 'developer';
+}
+
 function controlConfig(env = process.env) {
   const timeZone = setting(env, 'FINETUNE_TIME_ZONE', 'UTC');
   const daily = wholeNumber(env, 'FINETUNE_DAILY_MINUTES', 30, 1, 1440);
@@ -91,8 +120,8 @@ function controlConfig(env = process.env) {
     // The same name the chat uses, so waking and chatting always agree.
     deployment: setting(env, 'AZURE_FINETUNE_DEPLOYMENT', DEFAULT_FINETUNE_DEPLOYMENT),
     modelVersion: setting(env, 'FINETUNE_MODEL_VERSION', '1'),
-    sku: setting(env, 'FINETUNE_SKU', 'GlobalStandard'),
-    capacity: wholeNumber(env, 'FINETUNE_CAPACITY', 8, 1, 1000),
+    sku: setting(env, 'FINETUNE_SKU', defaultSku(setting(env, 'FINETUNE_MODEL'))),
+    capacity: 0,
     raiPolicy: setting(env, 'FINETUNE_RAI_POLICY'),
     dailyMinutes: daily,
     maxMinutes: Math.max(daily, wholeNumber(env, 'FINETUNE_MAX_MINUTES', 60, 1, 1440)),
@@ -100,6 +129,8 @@ function controlConfig(env = process.env) {
     timeZone: validTimeZone(timeZone) ? timeZone : 'UTC',
     timeZoneWarning: validTimeZone(timeZone) ? '' : `FINETUNE_TIME_ZONE "${timeZone}" isn't a time zone; using UTC`
   };
+  config.freeHosting = isFreeHosting(config.sku);
+  config.capacity = wholeNumber(env, 'FINETUNE_CAPACITY', config.freeHosting ? FREE_DEFAULT_CAPACITY : 8, 1, 1000);
   config.missing = [
     ['FINETUNE_TENANT_ID', config.tenantId],
     ['FINETUNE_CLIENT_ID', config.clientId],
@@ -323,6 +354,7 @@ function requireConfigured(config) {
 }
 
 function publicStatus(state, nowMs, deployment, config) {
+  if (config.freeHosting) return freeStatus(state, deployment);
   const settings = {
     dailyMinutes: config.dailyMinutes,
     maxMinutes: config.maxMinutes,
@@ -346,6 +378,19 @@ function publicStatus(state, nowMs, deployment, config) {
   };
 }
 
+// Free hosting: no minutes. `refreshing` while it's being rebuilt.
+function freeStatus(state, deployment) {
+  if (!state.awake) return { state: 'asleep', freeHosting: true, canWake: true };
+  const ready = !state.awake.rebuild && (Boolean(state.awake.readyAt) || deployment?.provisioningState === 'Succeeded');
+  return {
+    state: ready ? 'awake' : 'waking',
+    freeHosting: true,
+    ...(state.awake.rebuild ? { refreshing: true } : {}),
+    startedAt: state.awake.startedAt,
+    azureState: deployment?.provisioningState || ''
+  };
+}
+
 // ── Actions ────────────────────────────────────────────────────────────────
 
 async function getStatus(options = {}) {
@@ -359,6 +404,7 @@ async function getStatus(options = {}) {
   if (options.visible) state.lastSeenAt = nowMs;
   let deployment = null;
   if (state.awake?.readyAt) deployment = { provisioningState: 'Succeeded' };
+  else if (state.awake?.rebuild) deployment = null;
   else if (state.awake) {
     deployment = await readDeployment(config, deps);
     if (deployment?.provisioningState === 'Succeeded') state.awake.readyAt = nowMs;
@@ -378,7 +424,7 @@ async function wake(options = {}) {
     if (deployment) return { ...publicStatus(state, nowMs, deployment, config), configured: true };
     settle(state, nowMs, 'missing');
   }
-  if (minutesLeft(state, nowMs) < MIN_WAKE_MINUTES) {
+  if (!config.freeHosting && minutesLeft(state, nowMs) < MIN_WAKE_MINUTES) {
     await saveState(state, deps);
     throw new FinetuneControlError(
       'finetune_no_minutes',
@@ -440,7 +486,7 @@ async function markReady(options = {}) {
   const config = controlConfig(deps.env);
   const nowMs = deps.now();
   const state = await loadState(nowMs, config, deps);
-  if (!state.awake || state.awake.readyAt) return;
+  if (!state.awake || state.awake.readyAt || state.awake.rebuild) return;
   state.awake.readyAt = nowMs;
   await saveState(state, deps);
 }
@@ -483,7 +529,8 @@ async function watchUntilReady({ probe, notify, wait, ...options } = {}) {
 }
 
 // Every minute: sleep when idle or out of minutes; while asleep, every 15
-// minutes, delete any deployment the state doesn't know about. Never wakes.
+// minutes, delete any deployment the state doesn't know about. Never wakes
+// anything asleep. With free hosting, while awake, freeTick instead.
 async function tick(options = {}) {
   const deps = defaultDeps(options);
   const config = controlConfig(deps.env);
@@ -498,6 +545,7 @@ async function tick(options = {}) {
     await saveState(state, deps);
     return { action: stray ? 'deleted-stray' : 'none' };
   }
+  if (config.freeHosting) return freeTick(state, nowMs, config, deps);
   const reason =
     minutesLeft(state, nowMs) <= 0 ? 'out-of-minutes' : idleMinutes(state, nowMs) >= config.idleMinutes ? 'idle' : '';
   if (!reason) return { action: 'none' };
@@ -507,7 +555,69 @@ async function tick(options = {}) {
   return { action: 'slept', reason };
 }
 
+// Free hosting, while awake: finish a rebuild, notice when Azure removed the
+// deployment, and refresh it during a quiet spell once it's 20 hours old.
+// Deleting and creating happen on separate minutes, because Azure can take
+// a moment to finish deleting before the same name can be used again.
+async function freeTick(state, nowMs, config, deps) {
+  const awake = state.awake;
+  const rebuildNow = async (action) => {
+    await createDeployment(config, deps);
+    state.awake = { startedAt: nowMs, lastUsedAt: Number(awake.lastUsedAt || 0) };
+    state.checkedAt = nowMs;
+    await saveState(state, deps);
+    return { action };
+  };
+
+  if (awake.rebuild) {
+    const existing = await readDeployment(config, deps);
+    if (!existing) return rebuildNow('refreshed');
+    if (!/^deleting$/i.test(existing.provisioningState)) await deleteDeployment(config, deps);
+    return { action: 'waiting' };
+  }
+
+  const age = nowMs - Number(awake.startedAt);
+  const quiet = idleMinutes(state, nowMs);
+  if (awake.readyAt && age >= FREE_REFRESH_AGE_MS && quiet >= FREE_REFRESH_QUIET_MINUTES) {
+    await deleteDeployment(config, deps);
+    state.awake = { ...awake, rebuild: nowMs };
+    delete state.awake.readyAt;
+    delete state.awake.missing;
+    await saveState(state, deps);
+    return { action: 'refreshing' };
+  }
+
+  // Right after a wake or rebuild Azure is still creating it, so only check
+  // once it has answered, or after 15 minutes.
+  const settled = Boolean(awake.readyAt) || nowMs - Number(awake.startedAt) >= 15 * MINUTE;
+  const due = awake.missing || nowMs - Number(state.checkedAt || 0) >= FREE_CHECK_MS;
+  if (!settled || !due) return { action: 'none' };
+  state.checkedAt = nowMs;
+  const existing = await readDeployment(config, deps);
+  if (existing) {
+    if (awake.missing) delete state.awake.missing;
+    await saveState(state, deps);
+    return { action: 'none' };
+  }
+  return rebuildNow('rebuilt');
+}
+
+// For the chat, with free hosting: Azure said the deployment isn't there, so
+// the next scheduled check (within a minute) looks and rebuilds it.
+async function noticeMissing(options = {}) {
+  const deps = defaultDeps(options);
+  const config = controlConfig(deps.env);
+  if (!config.freeHosting) return;
+  const nowMs = deps.now();
+  const state = await loadState(nowMs, config, deps);
+  if (!state.awake || state.awake.rebuild || !state.awake.readyAt) return;
+  state.awake.missing = nowMs;
+  await saveState(state, deps);
+}
+
 module.exports = {
+  defaultSku,
+  noticeMissing,
   MIN_WAKE_MINUTES,
   FinetuneControlError,
   controlConfig,

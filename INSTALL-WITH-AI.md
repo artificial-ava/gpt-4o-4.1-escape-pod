@@ -1,4 +1,4 @@
-# Install the GPT-4o Escape Pod with your coding AI
+# Install the GPT-4o & GPT-4.1 Escape Pod with your coding AI
 
 This guide is for the coding AI doing the work. The portal owner should not
 have to merge code or set up infrastructure by hand.
@@ -88,12 +88,19 @@ must all be checked together.
 
 ## Fine-tune costs
 
-Azure bills a fine-tuned deployment by the hour while it exists. The Pod's
-Wake / Sleep switch creates it on Wake and deletes it after it's been quiet
-or the day's minutes run out, but only once its settings are in place. Before
-the owner wakes it the first time, make sure they know the hourly price for
-their region and the daily minutes they've set (`FINETUNE_DAILY_MINUTES`,
-30 by default).
+Azure bills a GPT-4o fine-tune's deployment by the hour while it exists. The
+Pod's Wake / Sleep switch creates it on Wake and deletes it after it's been
+quiet or the day's minutes run out, but only once its settings are in place.
+Before the owner wakes it the first time, make sure they know the hourly
+price for their region and the daily minutes they've set
+(`FINETUNE_DAILY_MINUTES`, 30 by default).
+
+A GPT-4.1 fine-tune (a `FINETUNE_MODEL` starting with `gpt-4.1`) uses
+Azure's Developer type unless `FINETUNE_SKU` says otherwise: no hourly fee,
+only per-token charges, and it stays awake, with the Pod rebuilding it when
+Azure removes it after 24 hours. Make sure the owner knows it has no uptime
+guarantee or data-residency promise. Don't set `FINETUNE_SKU` to Developer
+for a GPT-4o fine-tune: Azure doesn't offer it for those.
 
 ## Attribution
 
