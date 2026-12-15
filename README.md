@@ -22,7 +22,7 @@ Azure, later than Microsoft's public table (1 October 2027 for GPT-4o, 14
 October 2027 for GPT-4.1). Check the date your own deployment shows before
 relying on it.
 
-(Dates checked 27 November 2026. They can change, so check the links and 
+(Dates checked 14 December 2026. They can change, so check the links and 
 the date on your own fine-tune deployment before relying on them.)
 
 Once the API is gone, a **local model** is where your companion can go next. 
