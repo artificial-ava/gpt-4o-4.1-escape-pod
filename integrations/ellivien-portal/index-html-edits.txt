@@ -2,9 +2,14 @@ GPT-4o & GPT-4.1 Escape Pod: the edits to the portal's index.html
 ======================================================
 
 Works with both versions of the Ellivien OpenAI Companion Portal: the basic
-index.html and "Password + KV Sync - Activate Later/index.html". Make the
-edits in whichever one your portal uses. Each FIND block must match exactly
-once; if it doesn't, stop: the page has changed since the Pod was written.
+index.html and "Password + KV Sync - Activate Later/index.html", with or
+without Ellivien Voice Mode. Make the edits in whichever one your portal
+uses. Each FIND block must match exactly once; if it doesn't, stop: the page
+has changed since the Pod was written.
+
+With Voice Mode, the reply code has moved out of sendMessage() into
+sendPortalTurn(), which typed and spoken messages share. Edits 1 and 2 have
+a "with Voice Mode" version for that; the other seven are the same.
 
 First copy src/browser/escape-pod.js from the Pod into the portal, next to
 index.html, so the portal serves it at /escape-pod.js.
@@ -20,8 +25,9 @@ stay as they are.
 EDIT 1 of 9: get each reply from the Escape Pod
 ------------------------------------------------
 
-Inside sendMessage(), the part that fetches the reply and shows it. The two
-versions differ in one line (the headers), so FIND the block for your version.
+Inside sendMessage(), the part that fetches the reply and shows it (with
+Voice Mode: inside sendPortalTurn()). The versions differ in a few lines, so
+FIND the block for your version, and use the REPLACE that goes with it.
 
 --- find (basic version) ---
     const response = await fetch('/.netlify/functions/openai-proxy', {
@@ -71,7 +77,35 @@ versions differ in one line (the headers), so FIND the block for your version.
     displayMessage('assistant', assistantMessage);
 --- end find ---
 
---- replace with (both versions) ---
+--- find (with Voice Mode) ---
+    const response = await fetch('/.netlify/functions/openai-proxy', {
+      method: 'POST',
+      headers: buildPortalAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        messages: apiMessages,
+        reasoningEffort: getReasoningEffort(),
+        verbosity: getTextVerbosity()
+      }),
+      signal
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const serverMessage = typeof data.error === 'string' ? data.error : data.error?.message;
+      const failure = new Error(serverMessage || `API error: ${response.status}`);
+      failure.status = response.status;
+      throw failure;
+    }
+
+    const assistantMessage = data.message || data.choices?.[0]?.message?.content;
+    if (!assistantMessage) throw new Error('API returned no assistant message');
+
+    typing.remove();
+
+    displayMessage('assistant', assistantMessage);
+--- end find ---
+
+--- replace with (basic and Password + KV versions) ---
     // GPT-4o & GPT-4.1 Escape Pod (escape-pod.js): the reply comes from the chosen
     // engine and is shown all at once or as it's written. getReply() shows
     // it and adds the sign-in header itself.
@@ -86,18 +120,45 @@ versions differ in one line (the headers), so FIND the block for your version.
     });
 --- end replace ---
 
+--- replace with (with Voice Mode) ---
+    // GPT-4o & GPT-4.1 Escape Pod (escape-pod.js): the reply comes from the chosen
+    // engine and is shown all at once or as it's written. getReply() shows
+    // it, adds the sign-in header and Voice Mode's read-aloud button itself,
+    // and stops if Voice Mode cancels the turn (signal).
+    const assistantMessage = await window.EscapePod.getReply({
+      messages: apiMessages,
+      reasoningEffort: getReasoningEffort(),
+      verbosity: getTextVerbosity(),
+      thread,
+      typing,
+      container: messagesDiv,
+      render: renderMessageMarkup,
+      signal
+    });
+--- end replace ---
+
 
 EDIT 2 of 9: say what went wrong
 --------------------------------
 
-In the same function's catch block.
+In sendMessage()'s catch block. (With Voice Mode, sendMessage()'s catch
+shows the error's own message; spoken turns show theirs in voice mode, and
+the Pod's errors carry the same plain message there.)
 
---- find ---
+--- find (basic and Password + KV versions) ---
     displayMessage('assistant', 'Sorry, something went wrong. Check the console for details.');
 --- end find ---
 
---- replace with ---
+--- find (with Voice Mode) ---
+    displayMessage('assistant', error.message || 'Sorry, something went wrong. Check the console for details.');
+--- end find ---
+
+--- replace with (basic and Password + KV versions) ---
     displayMessage('assistant', window.EscapePod ? window.EscapePod.errorText(error) : 'Sorry, something went wrong. Check the console for details.');
+--- end replace ---
+
+--- replace with (with Voice Mode) ---
+    displayMessage('assistant', window.EscapePod ? window.EscapePod.errorText(error) : (error.message || 'Sorry, something went wrong. Check the console for details.'));
 --- end replace ---
 
 
@@ -119,7 +180,7 @@ At the very end of the page.
 EDIT 4 of 9: the Lab's own prompt
 ---------------------------------
 
-At the start of sendMessage(). In a Lab chat the Lab prompt is used (or the
+At the start of sendMessage() (with Voice Mode: sendPortalTurn()). In a Lab chat the Lab prompt is used (or the
 main prompt, until a Lab prompt is written).
 
 --- find ---
@@ -134,7 +195,7 @@ main prompt, until a Lab prompt is written).
 EDIT 5 of 9: which messages are sent
 ------------------------------------
 
-Further down in sendMessage(). With the local model, the Pod's chunked
+Further down in the same function. With the local model, the Pod's chunked
 trimming picks the recent messages; with any other engine, it's exactly the
 page's own Context window, as before.
 
@@ -150,7 +211,7 @@ page's own Context window, as before.
 EDIT 6 of 9: save the speed numbers with the reply
 --------------------------------------------------
 
-In sendMessage(), where the reply is added to the chat. Only the start of
+In the same function, where the reply is added to the chat. Only the start of
 the line changes; the rest of it (in the Password + KV version, the
 timestamp) stays as it is. With the local model, this is also when the Pod
 starts the next warm-up.
@@ -234,6 +295,9 @@ Checks after editing
 - The sidebar's "Display & context" section starts with an "Engine" block,
   and a "Go to the Lab" button sits above the thread search.
 - With OpenAI and "All at once", a message is answered exactly as before.
+- With Voice Mode: a spoken message is answered by the chosen engine, the
+  reply has its read-aloud button, and closing voice mode while it's being
+  written stops it.
 - With "As it's written", words appear as they arrive.
 - A failed reply shows a sentence saying what happened, not "Sorry,
   something went wrong".

@@ -36,6 +36,12 @@ The first release.
   dropped older ones, and a Markdown export; and "Check the local model".
 - **Optional extras:** an "awake" notification through Ellivien PulseTap, and
   a connector for Ellivien MemFrags (with a MemFrags switch in the Lab).
+- **Works with Ellivien Voice Mode:** spoken turns go through the Pod's
+  engine, replies keep Voice Mode's read-aloud button, closing voice mode
+  stops a reply in progress, and the Pod's errors carry the status and plain
+  message Voice Mode shows. Edits 1 and 2 have a "with Voice Mode" version,
+  which the install script picks by itself. Portals without Voice Mode are
+  unchanged.
 - **The portal's 13 languages:** everything the Pod shows (buttons, notes,
   the fine-tune pill, errors and "Check the local model") follows Ellivien's
   Interface language setting. Speed-test exports stay in English. In the Lab,

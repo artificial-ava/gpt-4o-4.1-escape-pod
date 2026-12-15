@@ -10,7 +10,9 @@ An existing
 either the basic version or the Password + KV Sync version, deployed on
 Netlify. The Pod was tested against its release **v0.1.3** (commit `f850e82`).
 Use v0.1.3 or later: it fixes the Password + KV Sync version's first-device
-cloud restore.
+cloud restore. The portal may also have
+[Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode)
+(tested at commit `849694d`).
 
 Reuse the portal's existing:
 
@@ -30,7 +32,10 @@ Escape Pod–specific secret.
    `integrations/ellivien-portal/README.md`, the edit files next to it,
    `.env.example`, and the tests.
 2. Inspect the real portal. Confirm which version it is, how it signs in,
-   where it stores chats, and which model and engine it uses today.
+   where it stores chats, and which model and engine it uses today. Check
+   whether it has Voice Mode (`voice-mode/portal-voice.js` and a
+   `sendPortalTurn()` function in `index.html`): if so, Edits 1 and 2 use
+   their "with Voice Mode" version.
 3. Explain to the owner which files you'll add or change and what each
    engine will need from them (keys, an Azure resource, a computer for the
    local model).
@@ -63,6 +68,10 @@ Optional:
 - **MemFrags** (only if the portal already has it working): follow
   `integrations/memfrags/README.md`.
 - **PulseTap:** nothing to install; see `integrations/pulsetap/README.md`.
+- **Voice Mode:** nothing extra to install; see
+  `integrations/voice-mode/README.md`. If its `sendPortalTurn()` doesn't
+  match Edit 1's "with Voice Mode" find, stop and tell the owner; don't
+  force it.
 - **Azure:** walk the owner through `docs/azure.md`, after steps 1 to 6 of
   Ellivien's Azure guide. Don't follow that guide's Part Two: the Pod
   replaces it.

@@ -8,7 +8,9 @@ Works with both versions of the
 [Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal),
 tested at release v0.1.3 (commit `f850e82`): the basic `index.html`, and
 `Password + KV Sync - Activate Later/`. Use whichever one the portal is built
-from.
+from. Both work with or without
+[Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode)
+(tested at commit `849694d`).
 
 ## 1. Copy the server files
 
@@ -40,7 +42,9 @@ site serves it at `/escape-pod.js`.
 
 [`index-html-edits.txt`](index-html-edits.txt) lists them, each as an exact
 "find" and "replace with". Every new line checks that the Pod loaded, so the
-page still works without it. To apply them all at once:
+page still works without it. With Voice Mode, the reply code is in
+`sendPortalTurn()` rather than `sendMessage()`, and Edits 1 and 2 have a
+"with Voice Mode" version for it; the script picks the one that matches. To apply them all at once:
 
 ```bash
 node scripts/apply-index-edits.mjs path/to/portal/index.html   # run from the Pod's folder
@@ -77,6 +81,7 @@ repository.
 
 - **MemFrags:** see [`../memfrags/README.md`](../memfrags/README.md).
 - **PulseTap:** nothing to do; see [`../pulsetap/README.md`](../pulsetap/README.md).
+- **Voice Mode:** nothing extra to do; see [`../voice-mode/README.md`](../voice-mode/README.md).
 - **A local model:** see [`../../docs/local-model.md`](../../docs/local-model.md).
 
 ## Checks
@@ -98,5 +103,8 @@ on a local copy or an owner-approved preview:
    device, shows the same engine; and a signed-out request to
    `/.netlify/functions/escape-pod-engine` answers 401.
 9. Existing thread sync still works on two devices.
+10. With Voice Mode: a spoken message is answered by the chosen engine, the
+    reply has its read-aloud button, and closing voice mode while it's
+    being written stops it.
 
 The Worker route has its own checks at the end of its file.

@@ -13,11 +13,30 @@ import { fileURLToPath } from 'node:url';
 
 const EDITS_FILE = new URL('../integrations/ellivien-portal/index-html-edits.txt', import.meta.url);
 
+// Each block with its label: "--- find (with Voice Mode) ---" → label
+// "with Voice Mode"; an unlabelled block's label is ''.
 function blocks(section, kind) {
-  const pattern = new RegExp(`--- ${kind}[^\\n]* ---\\n([\\s\\S]*?)--- end ${kind === 'replace with' ? 'replace' : kind} ---`, 'g');
+  const pattern = new RegExp(`--- ${kind}(?: \\(([^)\\n]*)\\))? ---\\n([\\s\\S]*?)--- end ${kind === 'replace with' ? 'replace' : kind} ---`, 'g');
   // The line break before "--- end" belongs to the file, not the edit, so an
   // edit can change just the start of a line.
-  return [...section.matchAll(pattern)].map((match) => match[1].replace(/\n$/, ''));
+  return [...section.matchAll(pattern)].map((match) => ({ label: match[1] || '', text: match[2].replace(/\n$/, '') }));
+}
+
+// Which REPLACE goes with each FIND: the one with the same label ("with
+// Voice Mode" with "with Voice Mode"), or else the one REPLACE whose label
+// names no FIND ("both versions", or no label at all).
+function pairUp(number, finds, replaces) {
+  const findLabels = new Set(finds.map((find) => find.label).filter(Boolean));
+  const shared = replaces.filter((replace) => !findLabels.has(replace.label));
+  const paired = finds.map((find) => {
+    const own = replaces.find((replace) => replace.label && replace.label === find.label);
+    if (own) return own;
+    if (shared.length !== 1) throw new Error(`index-html-edits.txt: edit ${number} has no REPLACE for its FIND "${find.label || 'find'}"`);
+    return shared[0];
+  });
+  const unused = replaces.filter((replace) => !paired.includes(replace));
+  if (unused.length) throw new Error(`index-html-edits.txt: edit ${number} has a REPLACE no FIND uses ("${unused[0].label}")`);
+  return paired.map((replace) => replace.text);
 }
 
 // The FIND and REPLACE blocks, read from the edits file itself so the file
@@ -31,8 +50,9 @@ export function readEdits(text = readFileSync(EDITS_FILE, 'utf8')) {
     const section = text.slice(from, to);
     const finds = blocks(section, 'find');
     const replaces = blocks(section, 'replace with');
-    if (!finds.length || replaces.length !== 1) throw new Error(`index-html-edits.txt: edit ${head[1]} needs FIND and one REPLACE`);
-    return { name: `Edit ${head[1]} (${head[3].trim()})`, finds, replace: replaces[0] };
+    if (!finds.length || !replaces.length) throw new Error(`index-html-edits.txt: edit ${head[1]} needs a FIND and a REPLACE`);
+    // replaces[i] goes with finds[i].
+    return { name: `Edit ${head[1]} (${head[3].trim()})`, finds: finds.map((find) => find.text), replaces: pairUp(head[1], finds, replaces) };
   });
 }
 
@@ -52,18 +72,18 @@ export function applyEdits(html, edits = readEdits()) {
   const already = [];
   let out = html;
   for (const edit of edits) {
-    if (out.includes(edit.replace)) {
+    if (edit.replaces.some((replace) => out.includes(replace))) {
       already.push(edit.name);
       continue;
     }
-    const matches = edit.finds.filter((find) => count(out, find) > 0);
-    if (matches.length !== 1 || count(out, matches[0]) !== 1) {
+    const matches = edit.finds.map((find, index) => index).filter((index) => count(out, edit.finds[index]) > 0);
+    if (matches.length !== 1 || count(out, edit.finds[matches[0]]) !== 1) {
       problems.push(
         matches.length === 0 ? `${edit.name}: its FIND text isn't in the page.` : `${edit.name}: its FIND text is in the page more than once.`
       );
       continue;
     }
-    out = out.replace(matches[0], () => edit.replace);
+    out = out.replace(edit.finds[matches[0]], () => edit.replaces[matches[0]]);
     applied.push(edit.name);
   }
   if (problems.length) return { html, changed: false, problems, applied: [], already };

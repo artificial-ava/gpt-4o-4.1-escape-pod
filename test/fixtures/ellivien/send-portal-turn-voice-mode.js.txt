@@ -1,0 +1,97 @@
+// One companion turn: saves the user message, asks the model, saves the reply.
+// Used by typed messages and by Voice Mode. Throws on failure.
+async function sendPortalTurn(text, { signal } = {}) {
+  const systemPrompt = getCompanionSystemPrompt();
+  if (!systemPrompt) {
+    const missing = new Error('Add your companion prompt in the sidebar first.');
+    missing.code = 'no-companion-prompt';
+    throw missing;
+  }
+  const thread = getCurrentThread();
+
+  displayMessage('user', text);
+  thread.messages.push({ role: 'user', content: text, timestamp: new Date().toISOString() });
+  thread.updated = Date.now();
+  updateThreadTitle(thread);
+  saveThreads();
+  if (typeof markPulseTapChatActivity === 'function') markPulseTapChatActivity();
+  if (typeof queuePulseTapContextSync === 'function') queuePulseTapContextSync();
+  await markThreadDirty(thread.id, { indexChanged: true });
+  renderThreadList();
+
+  const typing = showTyping();
+
+  try {
+  const contextWindowSize = getContextWindowSize();
+  const liveMessages = contextWindowSize === 0 ? thread.messages : thread.messages.slice(-contextWindowSize);
+  const apiMessages = [
+    { role: 'system', content: `${systemPrompt}\n\n${getLocalTimeContext()}` },
+    ...liveMessages
+  ];
+
+    const response = await fetch('/.netlify/functions/openai-proxy', {
+      method: 'POST',
+      headers: buildPortalAuthHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        messages: apiMessages,
+        reasoningEffort: getReasoningEffort(),
+        verbosity: getTextVerbosity()
+      }),
+      signal
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const serverMessage = typeof data.error === 'string' ? data.error : data.error?.message;
+      const failure = new Error(serverMessage || `API error: ${response.status}`);
+      failure.status = response.status;
+      throw failure;
+    }
+
+    const assistantMessage = data.message || data.choices?.[0]?.message?.content;
+    if (!assistantMessage) throw new Error('API returned no assistant message');
+
+    typing.remove();
+
+    displayMessage('assistant', assistantMessage);
+    thread.messages.push({ role: 'assistant', content: assistantMessage, timestamp: new Date().toISOString() });
+    thread.updated = Date.now();
+
+    saveThreads();
+    if (typeof markPulseTapChatActivity === 'function') markPulseTapChatActivity();
+    if (typeof queuePulseTapContextSync === 'function') queuePulseTapContextSync();
+    await markThreadDirty(thread.id);
+    renderThreadList();
+    return assistantMessage;
+
+  } catch (error) {
+    typing.remove();
+    if (error.status === 401) showPortalPasswordGate();
+    throw error;
+  }
+}
+
+async function sendMessage() {
+  const text = input.value.trim();
+  if (!text) return;
+  if (!getCompanionSystemPrompt()) {
+    showCompanionPromptEditor();
+    return;
+  }
+
+  input.disabled = true;
+  sendBtn.disabled = true;
+  input.value = '';
+  input.style.height = 'auto';
+
+  try {
+    await sendPortalTurn(text);
+  } catch (error) {
+    console.error('Error:', error);
+    displayMessage('assistant', error.message || 'Sorry, something went wrong. Check the console for details.');
+  } finally {
+    input.disabled = false;
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}

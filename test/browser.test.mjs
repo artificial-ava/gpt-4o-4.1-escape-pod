@@ -17,9 +17,13 @@ const BASIC = readFileSync(new URL('./fixtures/ellivien/send-message-basic.js.tx
 const PASSWORD_KV = readFileSync(new URL('./fixtures/ellivien/send-message-password-kv.js.txt', import.meta.url), 'utf8');
 const THREADS_BASIC = readFileSync(new URL('./fixtures/ellivien/thread-functions-basic.js.txt', import.meta.url), 'utf8');
 const THREADS_PASSWORD_KV = readFileSync(new URL('./fixtures/ellivien/thread-functions-password-kv.js.txt', import.meta.url), 'utf8');
+// A Password + KV portal with Ellivien Voice Mode: sendPortalTurn() and
+// sendMessage(). Voice Mode doesn't change the thread functions.
+const VOICE_MODE = readFileSync(new URL('./fixtures/ellivien/send-portal-turn-voice-mode.js.txt', import.meta.url), 'utf8');
 const VERSIONS = [
   { name: 'basic', send: BASIC, threadFns: THREADS_BASIC },
-  { name: 'Password + KV', send: PASSWORD_KV, threadFns: THREADS_PASSWORD_KV }
+  { name: 'Password + KV', send: PASSWORD_KV, threadFns: THREADS_PASSWORD_KV },
+  { name: 'with Voice Mode', send: VOICE_MODE, threadFns: THREADS_PASSWORD_KV, voice: true }
 ];
 // Her page, cut down to the functions the edits change.
 const pageOf = (version) => `<html><body><script>\n${version.send}\n${version.threadFns}\n</script>\n</body>\n</html>\n`;
@@ -71,8 +75,9 @@ function fakeStorage(initial = {}) {
 }
 
 // Loads escape-pod.js fresh, as the page would, with the given fetch.
-function loadPod({ fetch, storage = fakeStorage(), signedInAs } = {}) {
+function loadPod({ fetch, storage = fakeStorage(), signedInAs, globals = {} } = {}) {
   const context = {
+    ...globals,
     console,
     setTimeout,
     clearTimeout,
@@ -97,7 +102,7 @@ const engineStatus = (engine, extra = {}) => ({
 
 // ── The index.html edits ───────────────────────────────────────────────────
 
-test('all nine edits match Ellivien’s real code in both versions', () => {
+test('all nine edits match Ellivien’s real code in every version (basic, Password + KV, with Voice Mode)', () => {
   for (const version of VERSIONS) {
     const original = version.send;
     const result = applyEdits(pageOf(version));
@@ -122,6 +127,14 @@ test('all nine edits match Ellivien’s real code in both versions', () => {
     assert.match(result.html, /window\.EscapePod\.afterRender\(\)/);
     assert.match(result.html, /window\.EscapePod\.showsThread\(thread\)/);
     assert.match(result.html, /window\.EscapePod\.tagNewThread\(thread\)/);
+    // Only Voice Mode's sendPortalTurn() has a cancel signal to pass on.
+    if (version.voice) {
+      assert.match(result.html, /render: renderMessageMarkup,\n {6}signal\n {4}\}\);/);
+      assert.match(result.html, /window\.EscapePod \? window\.EscapePod\.errorText\(error\) : \(error\.message \|\| /);
+      assert.match(result.html, /if \(error\.status === 401\) showPortalPasswordGate\(\);/, 'its password screen is kept');
+    } else {
+      assert.doesNotMatch(result.html, /\bsignal\b/);
+    }
     assert.equal(applyEdits(result.html).changed, false, 'a second run changes nothing');
   }
 });
@@ -136,21 +149,44 @@ test('a page that has changed is left alone, with the edit named', () => {
 test('the edits file and the script read the same blocks', () => {
   const edits = readEdits();
   assert.equal(edits.length, 9);
-  assert.equal(edits[0].finds.length, 2);
+  assert.equal(edits[0].finds.length, 3);
   assert.ok(BASIC.includes(edits[0].finds[0]));
   assert.ok(PASSWORD_KV.includes(edits[0].finds[1]));
-  assert.ok(edits.slice(1).every((edit) => edit.finds.length === 1));
+  assert.ok(VOICE_MODE.includes(edits[0].finds[2]));
+  // Each FIND has its own REPLACE: Voice Mode's passes the cancel signal on.
+  assert.equal(edits[0].replaces[0], edits[0].replaces[1]);
+  assert.match(edits[0].replaces[2], /\bsignal\n/);
+  assert.equal(edits[1].finds.length, 2);
+  assert.ok(PASSWORD_KV.includes(edits[1].finds[0]) && BASIC.includes(edits[1].finds[0]));
+  assert.ok(VOICE_MODE.includes(edits[1].finds[1]));
+  assert.ok(!VOICE_MODE.includes(edits[1].finds[0]), 'the older FIND can’t match the Voice Mode page too');
+  assert.ok(edits.slice(2).every((edit) => edit.finds.length === 1 && edit.replaces.length === 1));
 });
 
-// Runs the edited sendMessage() itself, with the page's other functions faked.
-async function runEditedSendMessage(original, getReply, extras = {}) {
+test('a REPLACE is paired with its FIND by label, or shared', () => {
+  const file = (body) => `EDIT 1 of 1: x\n\n${body}\n\nChecks after editing\n`;
+  const block = (kind, label, text) => `--- ${kind}${label ? ` (${label})` : ''} ---\n${text}\n--- end ${kind === 'replace with' ? 'replace' : kind} ---\n`;
+  const [edit] = readEdits(file(block('find', 'a', 'A') + block('find', 'b', 'B') + block('replace with', 'both', 'X') + block('replace with', 'b', 'Y')));
+  assert.deepEqual(edit.replaces, ['X', 'Y']);
+  assert.deepEqual(readEdits(file(block('find', '', 'A') + block('replace with', '', 'X')))[0].replaces, ['X']);
+  assert.throws(() => readEdits(file(block('find', 'a', 'A') + block('replace with', 'one', 'X') + block('replace with', 'two', 'Y'))), /no REPLACE/);
+  assert.throws(() => readEdits(file(block('find', 'a', 'A') + block('replace with', 'a', 'X') + block('replace with', 'spare', 'Y'))), /no FIND uses/);
+});
+
+// Loads the edited sendMessage() (and, with Voice Mode, sendPortalTurn()),
+// with the page's other functions faked.
+function loadEditedPage(original, getReply, extras = {}) {
   const version = VERSIONS.find((v) => v.send === original);
   const edited = applyEdits(pageOf(version)).html;
-  // Just the edited sendMessage(); the page's other functions are faked.
-  const source = edited.slice(edited.indexOf('async function sendMessage()'), edited.indexOf('\n}\n', edited.indexOf('async function sendMessage()')) + 2);
+  const from = edited.includes('async function sendPortalTurn(') ? edited.indexOf('async function sendPortalTurn(') : edited.indexOf('async function sendMessage()');
+  const source = edited.slice(from, edited.indexOf('\n}\n', edited.indexOf('async function sendMessage()')) + 2);
   const thread = { messages: [] };
   const shown = [];
   const page = {
+    passwordGate: 0,
+    showPortalPasswordGate() {
+      page.passwordGate += 1;
+    },
     input: { value: 'Hi there', disabled: false, style: {}, focus() {} },
     sendBtn: { disabled: false },
     messagesDiv: {},
@@ -181,13 +217,19 @@ async function runEditedSendMessage(original, getReply, extras = {}) {
     }
   };
   const context = vm.createContext(page);
-  vm.runInContext(`${source}\nthis.sendMessage = sendMessage;`, context);
+  vm.runInContext(`${source}\nthis.sendMessage = sendMessage;${version.voice ? '\nthis.sendPortalTurn = sendPortalTurn;' : ''}`, context);
+  return { context, thread, shown, page };
+}
+
+// Runs the edited sendMessage() itself, as when Send is tapped.
+async function runEditedSendMessage(original, getReply, extras = {}) {
+  const { context, thread, shown } = loadEditedPage(original, getReply, extras);
   await context.sendMessage();
   return { thread, shown };
 }
 
-test('the edited sendMessage() saves the Pod’s reply to the thread, in both versions', async () => {
-  for (const original of [BASIC, PASSWORD_KV]) {
+test('the edited sendMessage() saves the Pod’s reply to the thread, in every version', async () => {
+  for (const original of [BASIC, PASSWORD_KV, VOICE_MODE]) {
     let asked = null;
     const { thread, shown } = await runEditedSendMessage(
       original,
@@ -210,11 +252,37 @@ test('the edited sendMessage() saves the Pod’s reply to the thread, in both ve
 });
 
 test('the edited sendMessage() shows the Pod’s plain error and saves nothing', async () => {
-  const { thread, shown } = await runEditedSendMessage(PASSWORD_KV, async () => {
-    throw new Error('boom');
+  for (const original of [PASSWORD_KV, VOICE_MODE]) {
+    const { thread, shown } = await runEditedSendMessage(original, async () => {
+      throw new Error('boom');
+    });
+    assert.equal(thread.messages.length, 1);
+    assert.deepEqual(shown.at(-1), { role: 'assistant', text: 'A plain message.' });
+  }
+});
+
+test('with Voice Mode, a spoken turn passes its cancel signal to the Pod and gets the reply back', async () => {
+  let asked = null;
+  const { context, thread } = loadEditedPage(VOICE_MODE, async (options) => {
+    asked = options;
+    return 'Spoken reply';
   });
-  assert.equal(thread.messages.length, 1);
-  assert.deepEqual(shown.at(-1), { role: 'assistant', text: 'A plain message.' });
+  const controller = new AbortController();
+  // Voice Mode calls sendPortalTurn() through EllivienPortalVoiceHost.sendTurn.
+  assert.equal(await context.sendPortalTurn('Said out loud', { signal: controller.signal }), 'Spoken reply');
+  assert.equal(asked.signal, controller.signal);
+  assert.deepEqual(thread.messages.map((m) => [m.role, m.content]), [['user', 'Said out loud'], ['assistant', 'Spoken reply']]);
+});
+
+test('with Voice Mode, a signed-out Pod reply opens the portal’s password screen', async () => {
+  const { PodError } = loadPod()._internals;
+  const { context, page, thread } = loadEditedPage(VOICE_MODE, async () => {
+    throw new PodError({ errorCode: 'signed_out', status: 401, engine: 'azure' });
+  });
+  const error = await context.sendPortalTurn('Hello?').then(() => null, (e) => e);
+  assert.equal(error.status, 401);
+  assert.equal(page.passwordGate, 1);
+  assert.equal(thread.messages.length, 1, 'no reply saved');
 });
 
 // ── Reading the stream ─────────────────────────────────────────────────────
@@ -352,6 +420,86 @@ test('a failure before any words is thrown with the server’s plain message', a
   assert.equal(error.info.engine, 'azure');
   assert.equal(pod.errorText(error), 'Azure is busy right now. Wait a moment and try again.');
   assert.equal(container.children.length, 0, 'nothing half-drawn left behind');
+});
+
+// ── Ellivien Voice Mode ────────────────────────────────────────────────────
+
+test('the cancel signal reaches both routes', async () => {
+  for (const engine of ['openai', 'azure']) {
+    const controller = new AbortController();
+    const { fetch, calls } = portal({ engine, openaiProxy: async () => json(200, { message: 'From her proxy' }) });
+    const pod = loadPod({ fetch });
+    await pod.getReply(replyOptions({ fetch, signal: controller.signal }).options);
+    const reply = calls.find((c) => c.url === '/.netlify/functions/openai-proxy' || c.url === '/.netlify/functions/escape-pod-stream');
+    assert.equal(reply.init.signal, controller.signal, engine);
+  }
+  // Without one (a portal without Voice Mode), the request is as before.
+  const { fetch, calls } = portal();
+  await loadPod({ fetch }).getReply(replyOptions({ fetch }).options);
+  assert.equal('signal' in calls.find((c) => c.url.includes('escape-pod-stream')).init, false);
+});
+
+test('a cancelled reply stops reading, takes away its words, and passes the cancel on', async () => {
+  const controller = new AbortController();
+  const body = new ReadableStream({
+    start(stream) {
+      stream.enqueue(new TextEncoder().encode('data: {"text":"Half a "}\n\n'));
+      // …and then nothing more, until it's cancelled.
+    }
+  });
+  const fetch = async (url) =>
+    url.startsWith('/.netlify/functions/escape-pod-engine')
+      ? json(200, engineStatus('azure'))
+      : new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+  const pod = loadPod({ fetch });
+  pod.setReplyStyle('as-written');
+  const { options, container } = replyOptions({ fetch, signal: controller.signal });
+  const pending = pod.getReply(options);
+  await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(container.children[0].innerHTML, '<p>Half a </p>', 'words were being drawn');
+  controller.abort();
+  const error = await pending.then(() => null, (e) => e);
+  assert.equal(error.name, 'AbortError');
+  assert.equal(container.children[0].removed, true, 'the half-drawn reply is taken away');
+  assert.equal(container.children.length, 1, 'no “cut off” note');
+});
+
+test('a reply cancelled before it starts sends nothing', async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const { fetch, calls } = portal();
+  const error = await loadPod({ fetch })
+    .getReply(replyOptions({ fetch, signal: controller.signal }).options)
+    .then(() => null, (e) => e);
+  assert.equal(error.name, 'AbortError');
+  assert.equal(calls.filter((c) => c.url.includes('escape-pod-stream')).length, 0);
+});
+
+test('Voice Mode’s read-aloud button is added once, to the finished reply', async () => {
+  for (const style of ['as-written', 'all-at-once']) {
+    for (const engine of ['azure', 'openai']) {
+      const added = [];
+      const { fetch } = portal({ engine, openaiProxy: async () => json(200, { message: 'Hello, friend.' }) });
+      const pod = loadPod({ fetch, globals: { addVoiceModeReadAloud: (row, text) => added.push({ row, text }) } });
+      pod.setReplyStyle(style);
+      const { options, container } = replyOptions({ fetch });
+      await pod.getReply(options);
+      assert.equal(added.length, 1, `${engine}, ${style}`);
+      assert.equal(added[0].row, container.children[0]);
+      assert.equal(added[0].text, 'Hello, friend.');
+    }
+  }
+});
+
+test('a Pod error carries the status and plain message the portal and Voice Mode read', () => {
+  const { PodError } = loadPod()._internals;
+  const signedOut = new PodError({ errorCode: 'signed_out' });
+  assert.equal(signedOut.status, 401);
+  assert.equal(signedOut.message, loadPod().errorText(signedOut));
+  const busy = new PodError({ errorCode: 'azure_error', status: 429, engine: 'azure', error: 'Rate limit' });
+  assert.equal(busy.status, 429);
+  assert.equal(busy.message, 'Azure is busy right now. Wait a moment and try again.');
+  assert.equal('status' in new PodError({ errorCode: 'cut_off' }), false, 'no status when there wasn’t one');
 });
 
 test('an asleep fine-tune gets the “tap Wake” message', async () => {

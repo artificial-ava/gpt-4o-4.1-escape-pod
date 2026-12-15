@@ -15,3 +15,9 @@ and `Password + KV Sync - Activate Later/index.html`, and
 her `renderMessages()`, `renderThreadList()` and `createNewThread()` from the
 same two files, so the tests apply the Pod's index.html edits to her real
 code.
+
+`send-portal-turn-voice-mode.js.txt` is `sendPortalTurn()` and
+`sendMessage()` copied unchanged from a Password + KV Sync portal with
+[Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode)
+(commit `849694d`) installed the usual way, so the tests apply the "with
+Voice Mode" edits to real Voice Mode code.

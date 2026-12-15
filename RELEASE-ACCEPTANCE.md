@@ -24,8 +24,9 @@ The installer must:
 - identify the portal's version, sign-in, storage and model boundaries;
 - reuse the existing Netlify site, sign-in, Worker, KV namespace and sync
   token, creating no new Worker, namespace, database, password or account;
-- apply all nine `index.html` edits with every "find" matching, and merge the
-  Worker route without replacing the Worker;
+- apply all nine `index.html` edits with every "find" matching (on a portal
+  with Voice Mode, Edits 1 and 2 use their "with Voice Mode" version), and
+  merge the Worker route without replacing the Worker;
 - leave the model, prompt, chats, hosting and unrelated behaviour unchanged;
 - keep keys in Netlify's settings, never in source; and
 - ask before deploying, creating Azure resources or spending money.
@@ -70,6 +71,11 @@ On the test site:
     time, every chat comes back from the cloud by itself, Lab chats only in
     the Lab, and the portal opens on the main chats even if a Lab chat was
     the newest. (Needs Ellivien's portal v0.1.3 or later.)
+15. **With Voice Mode installed:** a spoken turn is answered by the chosen
+    engine (try one other than OpenAI), the reply has its read-aloud button,
+    closing voice mode mid-reply stops it with no half reply left, and a
+    signed-out voice turn shows the password screen. On a portal without
+    Voice Mode, typed messages work exactly as before.
 
 ## Failure rule
 

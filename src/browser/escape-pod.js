@@ -30,6 +30,12 @@
    where the server uses its own engine setting. The page never guesses an
    engine on its own.
 
+   With Ellivien Voice Mode, spoken turns come through getReply() too (from
+   the page's sendPortalTurn()). The Pod passes on Voice Mode's cancel signal,
+   adds Voice Mode's read-aloud button to the replies it draws, and gives its
+   errors the status and plain message Voice Mode reads. Without Voice Mode
+   none of this does anything.
+
    Apache-2.0. Copyright 2026 artificial-ava (https://github.com/artificial-ava).
 */
 (function (root) {
@@ -1912,6 +1918,13 @@
       super((info && info.error) || 'The reply failed');
       this.name = 'PodError';
       this.info = Object.assign({}, info || {});
+      // What the page's own code reads from a failure: the HTTP status (the
+      // password screen and Ellivien Voice Mode both look for 401), and a
+      // plain message (Voice Mode shows error.message).
+      const status = Number(this.info.status) || (this.info.errorCode === 'signed_out' ? 401 : 0);
+      if (status) this.status = status;
+      const plain = errorText(this);
+      if (plain) this.message = plain;
     }
   }
 
@@ -2454,8 +2467,24 @@
         const follow = nearBottom(container);
         div.innerHTML = render(text);
         if (follow) container.scrollTop = container.scrollHeight;
+      },
+      remove() {
+        if (typeof div.remove === 'function') div.remove();
       }
     };
+  }
+
+  // Ellivien Voice Mode adds a read-aloud button to each companion reply in
+  // the page's displayMessage(). The Pod draws its replies itself, so it adds
+  // the button itself, once the whole reply is in. Without Voice Mode there's
+  // nothing to add.
+  function addReadAloud(div, text) {
+    if (typeof root.addVoiceModeReadAloud !== 'function') return;
+    try {
+      root.addVoiceModeReadAloud(div, text);
+    } catch (error) {
+      console.warn('[escape-pod] read-aloud button unavailable:', error && error.message);
+    }
   }
 
   function addNote(doc, container, text) {
@@ -2479,9 +2508,10 @@
      Gets one reply and shows it. Returns the reply's text, for the thread.
      options: messages, reasoningEffort, verbosity (as Ellivien's page sends
      them); thread (the chat it's for); typing (the typing dots); container
-     (#messages); render (the page's renderMessageMarkup). Throws a PodError
-     when no words arrived; words that did arrive are kept, with a note
-     saying what happened. Speed numbers and the Lab setup wait in
+     (#messages); render (the page's renderMessageMarkup); signal (optional,
+     Ellivien Voice Mode's cancel). Throws a PodError when no words arrived;
+     words that did arrive are kept, with a note saying what happened. A
+     cancelled reply is removed and the cancel is thrown as it came. Speed numbers and the Lab setup wait in
      replyExtras() for the page to save with the reply.
   */
   async function getReply(options) {
@@ -2502,6 +2532,11 @@
     const thread = opts.thread || currentThread();
     const lab = inLab(thread);
     const sentAt = Date.now();
+    // Ellivien Voice Mode cancels a turn (closing voice mode, talking over
+    // the reply) with an AbortSignal. A cancelled reply leaves nothing behind.
+    const signal = opts.signal || null;
+    const cancelled = () => Boolean(signal && signal.aborted);
+    const cancelError = () => signal.reason || Object.assign(new Error('The reply was cancelled'), { name: 'AbortError' });
     state.pendingExtras = null;
     const style = replyStyle();
     const timing = lab ? labSettings().speedTest : speedTestOn();
@@ -2530,6 +2565,7 @@
     const removeTyping = () => {
       if (opts.typing && typeof opts.typing.remove === 'function') opts.typing.remove();
     };
+    if (cancelled()) throw cancelError();
     const keep = (extras) => {
       state.pendingExtras = extras;
     };
@@ -2539,9 +2575,11 @@
       const response = await fetcher(ROUTES.openai, {
         method: 'POST',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body
+        body,
+        ...(signal ? { signal } : {})
       });
       const data = await readJson(response);
+      if (cancelled()) throw cancelError();
       if (!response.ok) {
         throw new PodError({
           error: typeof data.error === 'string' ? data.error : '',
@@ -2553,14 +2591,17 @@
       const text = data.message || (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content);
       if (!text) throw new PodError({ errorCode: 'empty_reply', engine: 'openai' });
       removeTyping();
-      makeBubble(doc, container, render).show(text);
+      const shown = makeBubble(doc, container, render);
+      shown.show(text);
+      addReadAloud(shown.div, text);
       return text;
     }
 
     const response = await fetcher(ROUTES.stream, {
       method: 'POST',
       headers: authHeaders({ 'Content-Type': 'application/json', Accept: 'text/event-stream' }),
-      body
+      body,
+      ...(signal ? { signal } : {})
     });
     const type = (response.headers && response.headers.get('content-type')) || '';
     if (!response.ok || !type.includes('text/event-stream') || !response.body) {
@@ -2602,11 +2643,30 @@
       else if (event.event === 'pod-error') problem = Object.assign({ engine: answeredBy }, event.data);
     };
 
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      events.push(decoder.decode(value, { stream: true })).forEach(handle);
+    // A cancel stops the reading (fetch does this itself for a real network
+    // stream; this covers any other), and takes away the words drawn so far.
+    const stopReading = () => {
+      Promise.resolve(reader.cancel()).catch(() => {});
+    };
+    const dropCancelled = () => {
+      if (bubble) bubble.remove();
+      throw cancelError();
+    };
+    if (signal) signal.addEventListener('abort', stopReading, { once: true });
+    try {
+      if (cancelled()) stopReading();
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        events.push(decoder.decode(value, { stream: true })).forEach(handle);
+      }
+    } catch (error) {
+      if (cancelled()) dropCancelled();
+      throw error;
+    } finally {
+      if (signal) signal.removeEventListener('abort', stopReading);
     }
+    if (cancelled()) dropCancelled();
     events.push(decoder.decode()).forEach(handle);
     events.end().forEach(handle);
     const doneAt = Date.now();
@@ -2625,6 +2685,7 @@
       bubble = makeBubble(doc, container, render);
     }
     bubble.show(text);
+    addReadAloud(bubble.div, text);
 
     const speedTest = timing
       ? buildSpeedTest({ sentAt, firstWordAt, doneAt, engine: answeredBy, model, timings, failed: problem ? 'stopped' : cutOff ? 'cut off' : '', dropped: Boolean(state.lastWindow && state.lastWindow.local && state.lastWindow.dropped) })
