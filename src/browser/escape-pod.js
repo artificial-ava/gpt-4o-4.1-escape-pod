@@ -41,7 +41,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.0.0-dev';
+  const VERSION = '1.0.0';
 
   const ROUTES = Object.freeze({
     stream: '/.netlify/functions/escape-pod-stream',

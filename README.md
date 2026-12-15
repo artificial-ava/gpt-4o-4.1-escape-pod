@@ -240,7 +240,7 @@ looking at it in a real browser.
 
 ## Project status
 
-Version 1.0.0, not yet released. See [`CHANGELOG.md`](CHANGELOG.md) and
+Version 1.0.0, released 15 December 2026. See [`CHANGELOG.md`](CHANGELOG.md) and
 [`RELEASE-ACCEPTANCE.md`](RELEASE-ACCEPTANCE.md).
 
 ## Authorship and licence
