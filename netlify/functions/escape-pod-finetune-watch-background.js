@@ -1,6 +1,7 @@
 // netlify/functions/escape-pod-finetune-watch-background.js
 // GPT-4o & GPT-4.1 Escape Pod: the optional "awake" notification for the fine-tune.
-// Install only if the portal already has Ellivien's PulseTap. After a wake,
+// Copied with the Pod's other functions; it does nothing unless the portal
+// has Ellivien's PulseTap (integrations/pulsetap/README.md). After a wake,
 // it waits (up to 12 minutes) until the fine-tune answers, then sends a
 // notification through PulseTap unless the portal is open and visible.
 // The "-background" ending makes it a Netlify Background Function (up to 15

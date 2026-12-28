@@ -3,8 +3,8 @@ GPT-4o & GPT-4.1 Escape Pod: the edits to the portal's index.html
 
 Works with both versions of the Ellivien OpenAI Companion Portal: the basic
 index.html and "Password + KV Sync - Activate Later/index.html", with or
-without Ellivien Voice Mode. Make the edits in whichever one your portal
-uses. Each FIND block must match exactly once; if it doesn't, stop: the page
+without Ellivien Voice Mode. Make the edits in both pages: the
+Password + KV folder replaces the basic one when it's activated. Each FIND block must match exactly once; if it doesn't, stop: the page
 has changed since the Pod was written.
 
 With Voice Mode, the reply code has moved out of sendMessage() into
@@ -23,8 +23,9 @@ index.html, so the portal serves it at /escape-pod.js.
 
 There are nine small edits. 1 to 3 get replies from the Pod and load it;
 4 to 9 are for the Lab, speed tests and the local model (chunked trimming
-and warm-ups). Each new line checks that the Pod
-loaded (window.EscapePod), so the page still works without it. Nothing else
+and warm-ups). Edit 1 hands every reply to the Pod, so escape-pod.js must
+be served next to index.html, or chat stops working; Edits 2 to 9 check that
+the Pod loaded (window.EscapePod), and do nothing without it. Nothing else
 in the page changes: thread saving, timestamps, sync and the typing dots all
 stay as they are.
 

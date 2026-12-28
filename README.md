@@ -113,8 +113,8 @@ written. Without Voice Mode, nothing changes.
 
 **Updating your portal to Ellivien's current version?** Update the portal first
 (her README's "Updating a matching starter" says how), then put the Pod back
-in: copy `escape-pod.js` again and run the install script on the new
-`index.html`. The Pod's server files don't change.
+in: copy `escape-pod.js` again and run the install script on both new
+`index.html` pages. The Pod's server files don't change.
 
 It reuses the portal's existing Netlify site, sign-in, Cloudflare Worker and
 sync token. It adds no database, account, Worker or password of its own.

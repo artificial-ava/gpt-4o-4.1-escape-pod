@@ -34,9 +34,21 @@ processing), as well as with v0.1.3.
   ("Unknown parameter: 'input[1].timestamp'"), so every request, warm-ups
   included, carries a copy with just role and content. Speed lines and saved
   chats are unchanged.
-- **The install guide covers Ellivien's own tests and release zip:** the
-  one-line test update needed after Edit 1, and the Pod's files for her
-  release packager.
+- **The install guide covers Ellivien's own tests and release zip:** a
+  one-line test update that passes with or without the Pod, and the Pod's
+  files, always, in her release packager (her GitHub setup builds a zip on
+  every push).
+- **Install into both pages,** basic and Password + KV: the activation folder
+  replaces the portal when it's activated, and her tests check both.
+- **The guide now says plainly that Edit 1 needs `escape-pod.js`:** it hands
+  every reply to the Pod, so without the file chat stops working. (It used to
+  say every edit checks that the Pod loaded; only Edits 2 to 9 do.)
+- **The Pod's licence files** go into a portal as `ESCAPE-POD-LICENSE` and
+  `ESCAPE-POD-NOTICE`, next to the portal's own.
+- **The demo server** says to point it at a portal without the Pod, uses a
+  Worker that already has the route as it is, and has a "flexbusy" test word.
+- An AI asked to install the Pod can summarise the changes briefly and carry
+  on, then report every change afterwards.
 - The tests now include her `sendMessage()` and `openai-model-config.js`
   from her current version (commit `048f8cb`), alongside the earlier ones.
 
