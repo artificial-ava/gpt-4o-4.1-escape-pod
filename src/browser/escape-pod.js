@@ -2176,6 +2176,7 @@
     check: null, // the last "Check the local model" result
     checking: false,
     sendingThreadId: '', // the chat a message is going out in
+    drawnSide: '', // the side ('main' or 'lab') the controls were last drawn for
     warmup: { controller: null, threadId: '', signature: '', result: null }, // the latest warm-up
     warmupTimer: null,
     lastWakeAt: 0
@@ -3082,6 +3083,11 @@
 
   function afterRender() {
     settleSide();
+    // The page drew a chat from the other side than the controls show: for
+    // example a Lab chat opened just after the password was entered (the
+    // controls were first drawn behind the password screen, before any chat
+    // was open). Draw them again for this side.
+    if (state.drawnSide !== (inLab() ? 'lab' : 'main')) drawControls();
     // A chat was opened (or drawn again): warm it up if it isn't already.
     scheduleWarmup();
     const doc = root.document;
@@ -3757,11 +3763,17 @@
   }
 
   function render() {
+    drawControls();
+    // A changed engine, window or prompt may need a fresh warm-up.
+    scheduleWarmup();
+  }
+
+  // The Pod's own controls, for the side (main or Lab) of the chat showing.
+  function drawControls() {
     renderSetting();
     renderLabButton();
     renderPill();
-    // A changed engine, window or prompt may need a fresh warm-up.
-    scheduleWarmup();
+    state.drawnSide = inLab() ? 'lab' : 'main';
   }
 
   function mainPrompt() {

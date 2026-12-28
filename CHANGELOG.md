@@ -26,6 +26,9 @@ processing), as well as with v0.1.3.
   lost connection) says you may still be charged and to check usage before
   resending, instead of "try again". Failures the Pod can't explain use
   Ellivien's own wording on her current portal.
+- **A Lab chat opened right after entering the password** now shows the Lab's
+  controls. Before, they stayed on the main side until a reload, because they
+  were drawn behind the password screen, before any chat was open.
 - **A reply that arrives after you've opened another chat** is saved to its
   own chat but no longer drawn in the one you're looking at, as on her page.
 - **Only who said it and what was said go to the engine.** Saved messages

@@ -513,3 +513,37 @@ test('with no main chat at all, a fresh device stays on the Lab chat it restored
   await new Promise((resolve) => setTimeout(resolve, 5));
   assert.equal(context.currentThreadId, 'lab1');
 });
+
+test('a Lab chat opened just after the password is entered gets the Lab’s controls', async () => {
+  // Behind the password screen: the page has no chat open yet, so the
+  // controls are drawn for the main side.
+  const context = {
+    console,
+    setTimeout,
+    clearTimeout,
+    TextDecoder,
+    Date,
+    Math,
+    localStorage: fakeStorage({ escapePodSide: 'lab' }),
+    fetch: async () => json(200, status('azure')),
+    threads: {},
+    currentThreadId: null
+  };
+  vm.runInNewContext(SCRIPT, context);
+  const pod = context.EscapePod;
+  await pod.refresh();
+  assert.equal(pod._internals.state.drawnSide, 'main');
+  // The password goes in, and her page opens the last chat: a Lab chat.
+  context.threads = {
+    main1: { id: 'main1', title: 'Main', messages: [], updated: 1 },
+    lab1: { id: 'lab1', title: 'Lab chat', lab: true, messages: [], updated: 2 }
+  };
+  context.currentThreadId = 'lab1';
+  pod.afterRender();
+  assert.equal(pod.inLab(), true);
+  assert.equal(pod._internals.state.drawnSide, 'lab', 'the controls are drawn again, for the Lab');
+  // Drawing the same chat again doesn't redraw them for nothing.
+  const before = pod._internals.state.drawnSide;
+  pod.afterRender();
+  assert.equal(pod._internals.state.drawnSide, before);
+});
