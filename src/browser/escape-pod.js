@@ -2070,7 +2070,7 @@
   }
 
   // `fallback`: the page's own words for a failure the Pod didn't explain
-  // (Ellivien's Flex update says a reply may still have been charged).
+  // (her current portal says a reply may still have been charged).
   function errorText(error, fallback) {
     const info = error instanceof PodError ? error.info : error && error.info ? error.info : null;
     if (!info) {
@@ -2631,7 +2631,7 @@
      them); thread (the chat it's for); typing (the typing dots); container
      (#messages); render (the page's renderMessageMarkup); signal (optional,
      Ellivien Voice Mode's cancel); useFlex and chooseFlexRetry (optional,
-     from Ellivien's Flex update: her "Use Flex processing" choice for this
+     from Ellivien's current portal: her "Use Flex processing" choice for this
      message, and her "Flex is busy" dialog). The reply is drawn only if its
      chat is still open; it's returned either way. Throws a PodError when no words arrived;
      words that did arrive are kept, with a note saying what happened. A
@@ -2657,7 +2657,7 @@
   */
   async function sendReply(opts) {
     const flex = {
-      // Sent only when the page has Ellivien's Flex update (it passes her
+      // Sent only when the page is Ellivien's current portal (it passes her
       // choice); an older page sends exactly what it always did.
       openai: typeof opts.useFlex === 'boolean' ? opts.useFlex : undefined
     };
@@ -2688,7 +2688,7 @@
   }
 
   // Ellivien's "Flex is busy" dialog: passed in by the page's edit, or found
-  // on the page (a function her index.html defines). null before her update.
+  // on the page (a function her index.html defines). null on older pages.
   function flexChooser(opts) {
     if (typeof opts.chooseFlexRetry === 'function') return opts.chooseFlexRetry;
     if (typeof root.chooseFlexRetry === 'function') return (delay) => root.chooseFlexRetry(delay);
@@ -2753,7 +2753,7 @@
 
     if (!lab && chooseRoute(engine, style) === 'openai') {
       // Ellivien's own route, the same request her page sends (with her
-      // Flex choice, after her Flex update).
+      // Flex choice, on her current portal).
       const flexSent = useFlex.useFlex === true;
       const response = await fetcher(ROUTES.openai, {
         method: 'POST',

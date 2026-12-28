@@ -11,12 +11,12 @@ With Voice Mode, the reply code has moved out of sendMessage() into
 sendPortalTurn(), which typed and spoken messages share. Edits 1 and 2 have
 a "with Voice Mode" version for that; the other seven are the same.
 
-Ellivien's update of 25 December 2026 added optional Flex processing and
-rewrote the reply part of sendMessage(). Edits 1 and 2 have a "portal with
-Flex" version for that (the same for the basic and Password + KV pages): it
-passes her Flex choice and her "Flex is busy" dialog to the Pod, and keeps
-her wording for failures the Pod can't explain. Portals from before her
-update use the other versions, exactly as before.
+Ellivien's current portal (her update of 25 December 2026, which added
+optional Flex processing) has a new reply part in sendMessage(), the same in
+its basic and Password + KV pages. Edits 1 and 2 have a "current portal"
+version for it: it passes her Flex choice and her "Flex is busy" dialog to
+the Pod, and keeps her wording for failures the Pod can't explain. Pages
+from before 25 December 2026 use the other versions, exactly as before.
 
 First copy src/browser/escape-pod.js from the Pod into the portal, next to
 index.html, so the portal serves it at /escape-pod.js.
@@ -34,10 +34,10 @@ EDIT 1 of 9: get each reply from the Escape Pod
 
 Inside sendMessage(), the part that fetches the reply and shows it (with
 Voice Mode: inside sendPortalTurn()). The versions differ in a few lines, so
-FIND the block for your version, and use the REPLACE that goes with it. A
-portal with Ellivien's Flex update matches "portal with Flex".
+FIND the block for your version, and use the REPLACE that goes with it.
+Ellivien's current portal matches "current portal".
 
---- find (basic version) ---
+--- find (basic, before 25 December 2026) ---
     const response = await fetch('/.netlify/functions/openai-proxy', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -61,7 +61,7 @@ portal with Ellivien's Flex update matches "portal with Flex".
     displayMessage('assistant', assistantMessage);
 --- end find ---
 
---- find (Password + KV version) ---
+--- find (Password + KV, before 25 December 2026) ---
     const response = await fetch('/.netlify/functions/openai-proxy', {
       method: 'POST',
       headers: buildPortalAuthHeaders({ 'Content-Type': 'application/json' }),
@@ -85,7 +85,7 @@ portal with Ellivien's Flex update matches "portal with Flex".
     displayMessage('assistant', assistantMessage);
 --- end find ---
 
---- find (portal with Flex) ---
+--- find (current portal) ---
     const data = await requestReply({
       messages: apiMessages,
       reasoningEffort: getReasoningEffort(),
@@ -127,7 +127,7 @@ portal with Ellivien's Flex update matches "portal with Flex".
     displayMessage('assistant', assistantMessage);
 --- end find ---
 
---- replace with (basic and Password + KV versions) ---
+--- replace with (both, before 25 December 2026) ---
     // GPT-4o & GPT-4.1 Escape Pod (escape-pod.js): the reply comes from the chosen
     // engine and is shown all at once or as it's written. getReply() shows
     // it and adds the sign-in header itself.
@@ -142,7 +142,7 @@ portal with Ellivien's Flex update matches "portal with Flex".
     });
 --- end replace ---
 
---- replace with (portal with Flex) ---
+--- replace with (current portal) ---
     // GPT-4o & GPT-4.1 Escape Pod (escape-pod.js): the reply comes from the chosen
     // engine and is shown all at once or as it's written. getReply() shows
     // it (only if this chat is still open), adds the sign-in header itself,
@@ -181,16 +181,16 @@ portal with Ellivien's Flex update matches "portal with Flex".
 EDIT 2 of 9: say what went wrong
 --------------------------------
 
-In sendMessage()'s catch block. (In a portal with Flex, the line that shows
+In sendMessage()'s catch block. (In the current portal, the line that shows
 her notice. With Voice Mode, sendMessage()'s catch
 shows the error's own message; spoken turns show theirs in voice mode, and
 the Pod's errors carry the same plain message there.)
 
---- find (basic and Password + KV versions) ---
+--- find (both, before 25 December 2026) ---
     displayMessage('assistant', 'Sorry, something went wrong. Check the console for details.');
 --- end find ---
 
---- find (portal with Flex) ---
+--- find (current portal) ---
     displayMessage('assistant', notice);
 --- end find ---
 
@@ -198,11 +198,11 @@ the Pod's errors carry the same plain message there.)
     displayMessage('assistant', error.message || 'Sorry, something went wrong. Check the console for details.');
 --- end find ---
 
---- replace with (basic and Password + KV versions) ---
+--- replace with (both, before 25 December 2026) ---
     displayMessage('assistant', window.EscapePod ? window.EscapePod.errorText(error) : 'Sorry, something went wrong. Check the console for details.');
 --- end replace ---
 
---- replace with (portal with Flex) ---
+--- replace with (current portal) ---
     displayMessage('assistant', window.EscapePod ? window.EscapePod.errorText(error, notice) : notice);
 --- end replace ---
 
@@ -350,7 +350,7 @@ Checks after editing
 - With "As it's written", words appear as they arrive.
 - A failed reply shows a sentence saying what happened, not "Sorry,
   something went wrong".
-- In a portal with Flex: with "Use Flex processing" ticked, an OpenAI reply
+- In the current portal: with "Use Flex processing" ticked, an OpenAI reply
   is sent as Flex; if Flex is busy, her "Flex is busy" dialog appears
   (Retry Flex, Use Standard once, Cancel), and nothing retries by itself.
 - In the Lab, a new chat appears only in the Lab's list, and the main list

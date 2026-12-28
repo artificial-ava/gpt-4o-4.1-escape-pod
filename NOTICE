@@ -12,7 +12,7 @@ netlify/functions/openai-model-config.js, from two of her releases
 openai-model-config-before-flex.js), to test against its real request
 builder, and its sendMessage(), renderMessages(), renderThreadList() and
 createNewThread() functions from both versions of index.html, before and
-after her Flex update (test/fixtures/ellivien/send-message-*.js.txt and
+after her update of 25 December 2026 (test/fixtures/ellivien/send-message-*.js.txt and
 thread-functions-*.js.txt), to test the Pod's edits against her real code.
 
 Its optional "awake" notification works with Ellivien PulseTap

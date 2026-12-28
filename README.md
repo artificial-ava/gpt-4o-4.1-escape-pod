@@ -87,7 +87,7 @@ endorsed by OpenAI or Microsoft.
 The Pod is built for the
 [Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal)
 and was tested against its release **v0.1.3** (commit `f850e82`) and her
-**Flex update of 25 December 2026** (commit `048f8cb`), in both the basic
+**current version, from 25 December 2026** (commit `048f8cb`), in both the basic
 `index.html` and the **Password + KV Sync** version. The install script
 recognises which one your page is.
 
@@ -111,7 +111,7 @@ turns go through the Pod's engine like typed ones, replies keep their
 read-aloud button, and closing voice mode stops a reply that's still being
 written. Without Voice Mode, nothing changes.
 
-**Updating your portal to Ellivien's Flex update?** Update the portal first
+**Updating your portal to Ellivien's current version?** Update the portal first
 (her README's "Updating a matching starter" says how), then put the Pod back
 in: copy `escape-pod.js` again and run the install script on the new
 `index.html`. The Pod's server files don't change.
@@ -223,8 +223,7 @@ choosing.
 
 Ellivien's portal offers OpenAI's **Flex processing** when it uses
 `gpt-5.6-sol`: half price, but replies can be slower, and Flex is sometimes
-too busy to answer. Tick **Use Flex processing** (in Display & context, from
-her Flex update on), and the Pod uses it for every OpenAI reply, All at once
+too busy to answer. Tick **Use Flex processing** (in Display & context), and the Pod uses it for every OpenAI reply, All at once
 and As it's written, and in the Lab. Azure, the fine-tune and the local
 model aren't affected: their GPT-4o and GPT-4.1 models don't offer Flex.
 
