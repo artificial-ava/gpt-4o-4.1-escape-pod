@@ -2417,7 +2417,7 @@
     if (!main) return null;
     const time = typeof root.getLocalTimeContext === 'function' ? String(root.getLocalTimeContext() || '') : '';
     const prompt = systemPrompt(main);
-    return [{ role: 'system', content: time ? `${prompt}\n\n${time}` : prompt }, ...nextWindow(thread)];
+    return sendable([{ role: 'system', content: time ? `${prompt}\n\n${time}` : prompt }, ...nextWindow(thread)]);
   }
 
   function warmupSignature(thread, messages) {
@@ -2607,6 +2607,16 @@
     container.scrollTop = container.scrollHeight;
   }
 
+  // Only who said it and what was said go to the engine. Saved messages keep
+  // their own notes (Ellivien's Password + KV timestamps, the Lab's speed-test
+  // and setup notes), which OpenAI refuses. The server cleans them again
+  // (engines.cjs, providerMessages).
+  function sendable(messages) {
+    return (Array.isArray(messages) ? messages : []).map((message) =>
+      message && typeof message === 'object' ? { role: message.role, content: message.content } : message
+    );
+  }
+
   async function readJson(response) {
     try {
       return await response.json();
@@ -2724,8 +2734,9 @@
     // The Lab's MemFrags switch, as it was when this message was sent.
     const memfrags = lab && memfragsConnected() ? memfragsOn() : null;
     const useFlex = flex && flex.openai !== undefined ? { useFlex: flex.openai } : {};
+    const messages = sendable(opts.messages);
     const body = JSON.stringify({
-      messages: opts.messages,
+      messages,
       reasoningEffort: opts.reasoningEffort,
       verbosity: opts.verbosity,
       ...(labEngine ? { engine: labEngine } : {}),
@@ -2747,7 +2758,7 @@
       const response = await fetcher(ROUTES.openai, {
         method: 'POST',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ messages: opts.messages, reasoningEffort: opts.reasoningEffort, verbosity: opts.verbosity, ...useFlex }),
+        body: JSON.stringify({ messages, reasoningEffort: opts.reasoningEffort, verbosity: opts.verbosity, ...useFlex }),
         ...(signal ? { signal } : {})
       });
       const data = await readJson(response);
@@ -4032,6 +4043,7 @@
       PodError,
       createEventReader,
       chooseRoute,
+      sendable,
       pillView,
       engineView,
       styleView,

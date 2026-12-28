@@ -58,6 +58,31 @@ It changes the file only if every edit's "find" text matches exactly once
 doesn't match, the page has changed since the Pod was written: stop and
 compare by hand rather than forcing it.
 
+### Ellivien's own tests and release zip
+
+Two things in her portal look for the page exactly as she wrote it. Neither
+affects how the portal runs.
+
+- **One of her tests** checks for the reply line that Edit 1 replaces, so it
+  fails after the edits. That's expected. In her `verify-portal.test.mjs`,
+  in the test "both interfaces expose and send the two independent
+  controls", change this one line:
+
+  ```js
+  assert.match(html, /data\.message \|\| data\.choices\?\.\[0\]\?\.message\?\.content/);
+  ```
+
+  to:
+
+  ```js
+  assert.match(html, /window\.EscapePod\.getReply/);
+  ```
+
+- **Her release packager** (`scripts/release-files.cjs`) lists the files that
+  go into a release zip of the portal. Only if the owner builds one, add
+  `escape-pod.js` (and any Pod notice files copied in) to its `included`
+  list. Deploying a folder to Netlify doesn't use it.
+
 ## 4. Merge the Worker route (Password + KV Sync version)
 
 [`cloudflare-worker-escape-pod-route.txt`](cloudflare-worker-escape-pod-route.txt)

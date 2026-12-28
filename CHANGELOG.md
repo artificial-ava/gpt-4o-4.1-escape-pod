@@ -28,6 +28,15 @@ processing), as well as with v0.1.3.
   Ellivien's own wording on a portal with Flex.
 - **A reply that arrives after you've opened another chat** is saved to its
   own chat but no longer drawn in the one you're looking at, as on her page.
+- **Only who said it and what was said go to the engine.** Saved messages
+  keep their own notes (the Password + KV version's timestamps, the Lab's
+  speed-test and setup notes), but OpenAI now refuses those with a 400
+  ("Unknown parameter: 'input[1].timestamp'"), so every request, warm-ups
+  included, carries a copy with just role and content. Speed lines and saved
+  chats are unchanged.
+- **The install guide covers Ellivien's own tests and release zip:** the
+  one-line test update needed after Edit 1, and the Pod's files for her
+  release packager.
 - The tests now include her `sendMessage()` and `openai-model-config.js`
   from her Flex update (commit `048f8cb`), alongside the earlier ones.
 

@@ -200,6 +200,9 @@ function page({ engine = 'local', storage = {}, warmupAnswer } = {}) {
   return { pod: context.EscapePod, context, calls, threads, warmups: () => calls.filter((c) => c.url.endsWith('escape-pod-local-warmup')) };
 }
 const tick = () => new Promise((r) => setTimeout(r, 10));
+// What any request carries of a saved message: who said it and what was said
+// (its timestamp and Lab notes stay in the saved chat).
+const whoAndWhat = (list) => plain(list).map(({ role, content }) => ({ role, content }));
 function bubblePage() {
   const make = () => ({ className: '', innerHTML: '', textContent: '', setAttribute() {}, remove() {} });
   return { document: { createElement: make }, container: { children: [], appendChild(n) { this.children.push(n); } } };
@@ -215,7 +218,7 @@ test('after a reply is saved, the chat warms up: the prompt with the time, then 
   const sent = p.warmups().slice(before);
   assert.equal(sent.length, 1);
   assert.deepEqual(sent[0].body.messages[0], { role: 'system', content: `${PROMPT}\n\n${time('41')}` });
-  assert.deepEqual(plain(sent[0].body.messages.slice(1)), plain(p.threads.main1.messages));
+  assert.deepEqual(plain(sent[0].body.messages.slice(1)), whoAndWhat(p.threads.main1.messages));
 });
 
 test('the warm-up is the window the next message will get, even when that message makes older ones drop', async () => {
@@ -227,7 +230,7 @@ test('the warm-up is the window the next message will get, even when that messag
   const warm = p.warmups().at(-1).body.messages.slice(1);
   const next = { role: 'user', content: 'The 12th' };
   const real = p.pod.liveMessages(p.threads.main1.messages.concat([next]), 10);
-  assert.deepEqual(plain(warm), plain(real.slice(0, -1)), 'the same window, already dropped');
+  assert.deepEqual(plain(warm), whoAndWhat(real.slice(0, -1)), 'the same window, already dropped');
   assert.ok(warm.length < 22, 'older messages already gone');
 });
 
