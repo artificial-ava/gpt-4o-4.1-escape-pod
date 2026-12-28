@@ -18,6 +18,12 @@
  *   - "local":    an OpenAI-compatible model server on your own computer
  *                 (for example llama.cpp behind a tunnel). One try, no backup.
  *
+ * Flex processing (half price, slower, sometimes busy) is Ellivien's own
+ * "Use Flex processing" (`useFlex`), for OpenAI on GPT-5.6 Sol. It applies to
+ * OpenAI only; Azure, the fine-tune and the local model ignore it. A Flex
+ * request gets one try, never a quiet retry, and is never sent at full price
+ * instead: if Flex can't be used, the message is refused with a clear reason.
+ *
  * Rules:
  *   - Never switches engine or model on its own. A missing setting or a
  *     failing engine is a clear error, never a quiet answer from elsewhere.
@@ -41,6 +47,10 @@ const AZURE_TIMEOUT_MS = 30000;
 // A local model can take a while to read a long prompt before its first word.
 const LOCAL_TIMEOUT_MS = 60000;
 const RETRY_DELAY_MS = 800;
+// A Flex reply can take longer to start. Its request waits past the stream's
+// own 56-second deadline (stream.cjs), so that deadline's plain "took too
+// long" message is the one shown, not "couldn't be reached".
+const FLEX_TIMEOUT_MS = 58000;
 // "Busy or temporarily broken": worth one more try, then the backup.
 const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
@@ -190,6 +200,21 @@ function maxOutputTokens(env = process.env) {
   return Math.min(Math.max(parsed, 64), 128000);
 }
 
+// ── Flex processing ────────────────────────────────────────────────────────
+
+// The page's Flex choice: left out means Standard; anything but true or false
+// is refused, as Ellivien's own proxy does.
+function flexChoice(payload, field) {
+  const value = payload[field];
+  if (value === undefined) return false;
+  if (typeof value !== 'boolean') throw new EngineError('invalid_flex', 'Invalid Flex selection', 400);
+  return value;
+}
+
+function isFlexBody(body) {
+  return Boolean(body) && body.service_tier === 'flex';
+}
+
 function hostOf(url) {
   try {
     return new URL(url).host;
@@ -264,12 +289,26 @@ function requestBody(target, payload = {}, env = process.env, deps = {}) {
   if (!Array.isArray(payload.messages)) {
     throw new EngineError('invalid_messages', 'messages must be an array', 400);
   }
+  const useFlex = flexChoice(payload, 'useFlex');
   if (target.engine !== 'openai') return chatBody(payload.messages, env);
-  const build = deps.buildResponseRequest || loadPortalModelConfig().buildResponseRequest;
-  return build(
-    { messages: payload.messages, reasoningEffort: payload.reasoningEffort, verbosity: payload.verbosity },
-    env
-  );
+  const portal = deps.buildResponseRequest ? null : loadPortalModelConfig();
+  const build = deps.buildResponseRequest || portal.buildResponseRequest;
+  const request = { messages: payload.messages, reasoningEffort: payload.reasoningEffort, verbosity: payload.verbosity };
+  if (!useFlex) return build(request, env);
+  // Only a portal whose own openai-model-config.js offers Flex for its model
+  // (Ellivien's update of 25 December 2026, with GPT-5.6 Sol) gets a Flex
+  // request. An older one would quietly send it at full price.
+  const readConfig = deps.getModelConfig || (portal && portal.getModelConfig);
+  const config = typeof readConfig === 'function' ? readConfig(env) : null;
+  if (!config || config.supportsFlex !== true) {
+    throw new EngineError(
+      'openai_flex_unsupported',
+      "This portal's OpenAI model can't use Flex, so nothing was sent. Turn off Use Flex processing in Display & context to use Standard.",
+      400,
+      'openai'
+    );
+  }
+  return build({ ...request, useFlex: true }, env);
 }
 
 function openaiTarget(env) {
@@ -492,7 +531,10 @@ async function sendChat(target, body, options = {}) {
     return { response, target };
   }
 
-  const attempts = [target, target, ...(target.backup ? [target.backup] : [])];
+  // A Flex request gets one try: Flex's own "busy" goes back to the person,
+  // who chooses whether to try again.
+  const flex = isFlexBody(body);
+  const attempts = flex ? [target] : [target, target, ...(target.backup ? [target.backup] : [])];
   let lastResponse = null;
   let lastTarget = target;
   let lastError = null;
@@ -506,7 +548,7 @@ async function sendChat(target, body, options = {}) {
       const response = await fetcher(
         current.url,
         requestInit(current, body, options.signal),
-        options.timeoutMs || current.timeoutMs
+        options.timeoutMs || (flex ? FLEX_TIMEOUT_MS : current.timeoutMs)
       );
       if (!RETRYABLE_STATUSES.has(response.status) || index === attempts.length - 1) {
         await discardBody(lastResponse);
@@ -583,6 +625,7 @@ module.exports = {
   accountFromEndpoint,
   localConfig,
   maxOutputTokens,
+  isFlexBody,
   publicStatus,
   chatBody,
   requestBody,

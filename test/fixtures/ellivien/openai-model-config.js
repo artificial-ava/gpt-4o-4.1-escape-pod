@@ -94,12 +94,13 @@ function getModelConfig(env = process.env) {
     model,
     reasoningEfforts,
     supportsVerbosity,
+    supportsFlex: model === 'gpt-5.6-sol',
     maxOutputTokens: maxOutputTokens(env.OPENAI_MAX_OUTPUT_TOKENS),
     promptCacheKey,
   };
 }
 
-function buildResponseRequest({ messages, reasoningEffort, verbosity }, env = process.env) {
+function buildResponseRequest({ messages, reasoningEffort, verbosity, useFlex = false }, env = process.env) {
   const config = getModelConfig(env);
   const body = {
     model: config.model,
@@ -108,6 +109,11 @@ function buildResponseRequest({ messages, reasoningEffort, verbosity }, env = pr
     prompt_cache_key: config.promptCacheKey,
     store: false,
   };
+
+  if (typeof useFlex !== 'boolean' || (useFlex && !config.supportsFlex)) {
+    throw new RangeError('Invalid Flex selection');
+  }
+  if (config.supportsFlex) body.service_tier = useFlex ? 'flex' : 'default';
 
   if (config.reasoningEfforts.length) {
     const safeEffort = config.reasoningEfforts.includes(reasoningEffort)

@@ -9,7 +9,12 @@
  *   event: done      { model, finishReason, timings? }      the reply is complete
  *                    (timings: llama.cpp's own speed numbers, when it sends them)
  *   event: cut-off   true                                   stopped partway (time limit)
+ *                    ({ flex: true } for a Flex request)
  *   event: pod-error { error, errorCode, status, engine }   failed before any words
+ *                    A Flex request's failures also say flex: true, and Flex
+ *                    being busy says flexCapacity: true and retryMs (OpenAI's
+ *                    suggested wait, or null): nothing was charged, and the
+ *                    page asks whether to try again.
  *   : still reading                                         a comment; browsers skip it
  *
  * Azure, the fine-tune and local models answer in the Chat Completions
@@ -52,6 +57,35 @@ const LABELS = Object.freeze({
   finetune: 'The fine-tune',
   local: 'The local model'
 });
+
+// How long OpenAI asks to wait before trying Flex again, in ms (null if it
+// doesn't say): retry-after-ms first, then retry-after (seconds or a date).
+function retryAfterMs(headers) {
+  const read = (name) => String((headers && typeof headers.get === 'function' && headers.get(name)) || '').trim();
+  const ms = read('retry-after-ms');
+  if (/^\d+$/.test(ms) && Number.isSafeInteger(Number(ms))) return Number(ms);
+  const after = read('retry-after');
+  if (!after) return null;
+  if (/^\d+$/.test(after)) return Number(after) * 1000;
+  const at = Date.parse(after);
+  return Number.isFinite(at) ? Math.max(0, at - Date.now()) : null;
+}
+
+// Flex is busy: OpenAI says so with its flex_unavailable code.
+function flexBusy(target, status, data) {
+  return status === 429 && target.engine === 'openai' && data?.error?.code === 'flex_unavailable';
+}
+
+function flexBusyPayload(target, headers) {
+  return {
+    error: "OpenAI's Flex processing is busy right now. This attempt was free.",
+    errorCode: 'flex_busy',
+    status: 429,
+    engine: target.engine,
+    flexCapacity: true,
+    retryMs: retryAfterMs(headers)
+  };
+}
 
 function sse(event, data) {
   const line = `data: ${JSON.stringify(data)}\n\n`;
@@ -220,6 +254,8 @@ function readResponsesChunk(chunk, state) {
  */
 function createReplyStream(options) {
   const { target, body, signal } = options;
+  const flex = engines.isFlexBody(body);
+  const marked = (payload) => (flex ? { ...payload, flex: true } : payload);
   const pingMs = options.pingMs ?? PING_MS;
   const deadlineMs = options.deadlineMs ?? DEADLINE_MS;
   const startedAtMs = options.startedAtMs ?? Date.now();
@@ -261,10 +297,11 @@ function createReplyStream(options) {
     clearInterval(ping);
     clearTimeout(deadline);
     try {
-      if (timedOut && !wordsStarted) await send(sse('pod-error', TIMEOUT_PAYLOAD));
-      else if (timedOut) await send(sse('cut-off', true));
-      else if (problem && !wordsStarted) await send(sse('pod-error', problem));
-      else if (problem) await send(sse('cut-off', true));
+      const cutOff = flex ? { flex: true } : true;
+      if (timedOut && !wordsStarted) await send(sse('pod-error', marked(TIMEOUT_PAYLOAD)));
+      else if (timedOut) await send(sse('cut-off', cutOff));
+      else if (problem && !wordsStarted) await send(sse('pod-error', marked(problem)));
+      else if (problem) await send(sse('cut-off', cutOff));
       await raw.close();
     } catch {
       try {
@@ -306,7 +343,8 @@ function createReplyStream(options) {
           .then(options.onFinetuneMissing)
           .catch((error) => console.warn(`[escape-pod] missing fine-tune not recorded: ${error.message}`));
       }
-      await finish(errorPayload(response.status, data, answered));
+      if (flex && flexBusy(answered, response.status, data)) await finish(flexBusyPayload(answered, response.headers));
+      else await finish(errorPayload(response.status, data, answered));
       return;
     }
     await send(sse('meta', engines.publicMetadata(answered)));
@@ -348,4 +386,4 @@ function createReplyStream(options) {
   return readable;
 }
 
-module.exports = { createReplyStream, readEvents, errorPayload, PING_MS, DEADLINE_MS };
+module.exports = { createReplyStream, readEvents, errorPayload, retryAfterMs, PING_MS, DEADLINE_MS };

@@ -73,6 +73,9 @@ experiment with different local models and choose which one will work best.
     Netlify's time limit.
 - **Your portal's language.** Everything the Pod adds follows the Interface
   language you chose in Ellivien's settings, in all 13 of its languages.
+- **Flex processing, if your portal uses GPT-5.6 Sol:** Ellivien's own "Use
+  Flex processing" works with every Pod route. See
+  [Flex processing](#flex-processing).
 
 This is fully compatible with the Ellivien OpenAI Companion Portal, in both
 its basic and Password + KV Sync versions, with or without Ellivien Voice
@@ -83,8 +86,10 @@ endorsed by OpenAI or Microsoft.
 
 The Pod is built for the
 [Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal)
-and was tested against its latest release, **v0.1.3** (commit `f850e82`), in both the
-basic `index.html` and the **Password + KV Sync** version.
+and was tested against its release **v0.1.3** (commit `f850e82`) and her
+**Flex update of 25 December 2026** (commit `048f8cb`), in both the basic
+`index.html` and the **Password + KV Sync** version. The install script
+recognises which one your page is.
 
 | | Basic version | Password + KV Sync version |
 | --- | --- | --- |
@@ -105,6 +110,11 @@ commit `849694d`, installed the usual way (with `sendPortalTurn()`). Spoken
 turns go through the Pod's engine like typed ones, replies keep their
 read-aloud button, and closing voice mode stops a reply that's still being
 written. Without Voice Mode, nothing changes.
+
+**Updating your portal to Ellivien's Flex update?** Update the portal first
+(her README's "Updating a matching starter" says how), then put the Pod back
+in: copy `escape-pod.js` again and run the install script on the new
+`index.html`. The Pod's server files don't change.
 
 It reuses the portal's existing Netlify site, sign-in, Cloudflare Worker and
 sync token. It adds no database, account, Worker or password of its own.
@@ -208,6 +218,33 @@ deployment exists, so these minutes are what decide the cost. The Pod counts
 them from the moment you tap Wake, including the few minutes it takes to
 wake. Check Microsoft's current hourly price for your region before
 choosing.
+
+## Flex processing
+
+Ellivien's portal offers OpenAI's **Flex processing** when it uses
+`gpt-5.6-sol`: half price, but replies can be slower, and Flex is sometimes
+too busy to answer. Tick **Use Flex processing** (in Display & context, from
+her Flex update on), and the Pod uses it for every OpenAI reply, All at once
+and As it's written, and in the Lab. Azure, the fine-tune and the local
+model aren't affected: their GPT-4o and GPT-4.1 models don't offer Flex.
+
+**When Flex is busy,** nothing is charged, and nothing retries by itself.
+Ellivien's box asks what to do: **Retry Flex** (after the wait OpenAI
+suggests), **Use Standard once at full price** (for that one message; the
+next one is Flex again), or **Cancel**. You're offered up to three retries.
+
+**Worth knowing:**
+
+- **Replies still stop at Netlify's 60-second limit,** and Flex is slower,
+  so long replies are more likely to run out of time. If a Flex reply stops
+  without finishing, the Pod says you may still be charged for it: check your
+  usage before sending it again.
+- **A Flex choice is never sent at full price instead.** If the portal's
+  model can't use Flex, the message is refused with a sentence saying why,
+  and nothing is charged.
+- **OpenAI is winding Flex down.** Check
+  [OpenAI's Flex guide](https://developers.openai.com/api/docs/guides/flex-processing/)
+  before relying on it. (Checked 28 December 2026.)
 
 ## Settings
 

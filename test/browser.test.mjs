@@ -20,6 +20,10 @@ const THREADS_PASSWORD_KV = readFileSync(new URL('./fixtures/ellivien/thread-fun
 // A Password + KV portal with Ellivien Voice Mode: sendPortalTurn() and
 // sendMessage(). Voice Mode doesn't change the thread functions.
 const VOICE_MODE = readFileSync(new URL('./fixtures/ellivien/send-portal-turn-voice-mode.js.txt', import.meta.url), 'utf8');
+// Her sendMessage() after her Flex update of 25 December 2026 (test/flex.test.mjs
+// runs these edited).
+const FLEX_BASIC = readFileSync(new URL('./fixtures/ellivien/send-message-flex-basic.js.txt', import.meta.url), 'utf8');
+const FLEX_PASSWORD_KV = readFileSync(new URL('./fixtures/ellivien/send-message-flex-password-kv.js.txt', import.meta.url), 'utf8');
 const VERSIONS = [
   { name: 'basic', send: BASIC, threadFns: THREADS_BASIC },
   { name: 'Password + KV', send: PASSWORD_KV, threadFns: THREADS_PASSWORD_KV },
@@ -149,17 +153,35 @@ test('a page that has changed is left alone, with the edit named', () => {
 test('the edits file and the script read the same blocks', () => {
   const edits = readEdits();
   assert.equal(edits.length, 9);
-  assert.equal(edits[0].finds.length, 3);
+  assert.equal(edits[0].finds.length, 4);
   assert.ok(BASIC.includes(edits[0].finds[0]));
   assert.ok(PASSWORD_KV.includes(edits[0].finds[1]));
-  assert.ok(VOICE_MODE.includes(edits[0].finds[2]));
-  // Each FIND has its own REPLACE: Voice Mode's passes the cancel signal on.
+  // After her Flex update, one FIND fits both her pages.
+  assert.ok(FLEX_BASIC.includes(edits[0].finds[2]) && FLEX_PASSWORD_KV.includes(edits[0].finds[2]));
+  assert.ok(VOICE_MODE.includes(edits[0].finds[3]));
+  // Each FIND has its own REPLACE: Voice Mode's passes the cancel signal on,
+  // and the Flex one passes her Flex choice and her "Flex is busy" dialog.
   assert.equal(edits[0].replaces[0], edits[0].replaces[1]);
-  assert.match(edits[0].replaces[2], /\bsignal\n/);
-  assert.equal(edits[1].finds.length, 2);
+  assert.match(edits[0].replaces[2], /useFlex: useFlexForMessage,\n {6}chooseFlexRetry,\n/);
+  assert.match(edits[0].replaces[3], /\bsignal\n/);
+  assert.equal(edits[1].finds.length, 3);
   assert.ok(PASSWORD_KV.includes(edits[1].finds[0]) && BASIC.includes(edits[1].finds[0]));
-  assert.ok(VOICE_MODE.includes(edits[1].finds[1]));
+  assert.ok(FLEX_BASIC.includes(edits[1].finds[1]) && FLEX_PASSWORD_KV.includes(edits[1].finds[1]));
+  assert.match(edits[1].replaces[1], /window\.EscapePod\.errorText\(error, notice\) : notice/);
+  assert.ok(VOICE_MODE.includes(edits[1].finds[2]));
   assert.ok(!VOICE_MODE.includes(edits[1].finds[0]), 'the older FIND can’t match the Voice Mode page too');
+  // No page matches more than one version of an edit.
+  for (const page of [BASIC, PASSWORD_KV, FLEX_BASIC, FLEX_PASSWORD_KV, VOICE_MODE]) {
+    for (const edit of edits.slice(0, 2)) assert.ok(edit.finds.filter((find) => page.includes(find)).length <= 1);
+  }
+  // On her Flex pages, all nine apply, and a second run changes nothing.
+  for (const send of [FLEX_BASIC, FLEX_PASSWORD_KV]) {
+    const result = applyEdits(pageOf({ send, threadFns: THREADS_BASIC }));
+    assert.deepEqual(result.problems, []);
+    assert.equal(result.applied.length, 9);
+    assert.doesNotMatch(result.html, /requestReply\(/, 'her proxy call is replaced by the Pod’s');
+    assert.equal(applyEdits(result.html).changed, false);
+  }
   assert.ok(edits.slice(2).every((edit) => edit.finds.length === 1 && edit.replaces.length === 1));
 });
 
