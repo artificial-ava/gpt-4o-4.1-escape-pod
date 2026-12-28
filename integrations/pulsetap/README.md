@@ -30,10 +30,11 @@ PulseTap.
 
 ## Lab chats and PulseTap
 
-A Lab chat has its own prompt and engine, so it isn't really your companion.
+The Lab is for testing: its chats can use their own prompt and engine, so
+they may or may not be your companion.
 PulseTap remembers the chat you're in, so the Pod keeps the Lab out of it:
 
-- **While you're in the Lab, PulseTap keeps the last real chat it saw.** Its
+- **While you're in the Lab, PulseTap keeps the last normal chat it saw.** Its
   next message is based on that chat, never on a Lab test.
 - **A PulseTap never lands in a Lab chat.** If one would, it goes to your most
   recently used normal chat instead. With no normal chat at all, it isn't

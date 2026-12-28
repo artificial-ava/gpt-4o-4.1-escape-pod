@@ -1,4 +1,4 @@
-// The Lab and Ellivien's PulseTap: a Lab chat isn't the real companion, so it
+// The Lab and Ellivien's PulseTap: the Lab is for testing, so a Lab chat
 // never becomes PulseTap's context, and a PulseTap never lands in a Lab chat.
 // PulseTap's own functions are stand-ins here, named as in PulseTap's guide
 // (and in its pulsetap-client.js).
@@ -47,7 +47,7 @@ test('in a normal chat, PulseTap saves the chat as usual', () => {
   assert.deepEqual(p.synced, ['main-1']);
 });
 
-test('in the Lab, PulseTap keeps the last real chat it saw', () => {
+test('in the Lab, PulseTap keeps the last normal chat it saw', () => {
   const p = portal({ current: 'main-1' });
   p.call('queuePulseTapContextSync');
   p.context.currentThreadId = 'lab-1';

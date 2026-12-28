@@ -82,8 +82,8 @@ Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
   portal closed. A wake Azure gives up on is put back to sleep, and the pill
   says so instead of "Waking…" forever.
 
-- **The Lab stays out of PulseTap.** A Lab chat isn't the real companion, so
-  while you're in the Lab, PulseTap keeps the last real chat as its context,
+- **The Lab stays out of PulseTap.** The Lab is for testing, so
+  while you're in the Lab, PulseTap keeps the last normal chat as its context,
   and a PulseTap that would land in a Lab chat goes to your latest normal
   chat. PulseTap's own code isn't changed. See
   `integrations/pulsetap/README.md`.
