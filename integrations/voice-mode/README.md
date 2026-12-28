@@ -40,7 +40,10 @@ glue (usually `voice-mode/portal-voice.js`) deletes the backup whenever voice
 mode closed after a turn, it would delete the recording of an unanswered one.
 The install script checks for this and shows the line to change: it should
 also check that a reply came back, for example
-`if (signal.aborted && reply && recordingId) …`.
+`if (signal.aborted && reply && recordingId) …`. Any note in the Voice Mode
+files (or the bridge in `index.html`) that says a reply is still saved when
+voice mode closes is out of date after the Pod, too: update it to say that
+closing voice mode stops the reply and keeps the recording.
 
 The Pod adds the read-aloud button only if Voice Mode's
 `addVoiceModeReadAloud` is on the page, and stops a reply only if Voice Mode
@@ -52,11 +55,11 @@ Voice Mode doesn't come with one fixed way of being wired into Ellivien's
 portal: each install (usually by a coding AI) writes its own glue. Edits 1
 and 2 have versions for two wirings that have been tested:
 
-- **"current portal with Voice Mode":** Ellivien's portal v0.1.5 (both
-  pages), with a shared `sendPortalTurn()` for typed and spoken messages,
-  Voice Mode's stop signal kept in `activeTurnSignal` by the
-  `EllivienPortalVoiceHost` bridge, errors worded by `replyFailureNotice()`,
-  and the read-aloud hook in `displayMessage()`.
+- **"current portal with Voice Mode":** Ellivien's portal v0.1.5 (both pages)
+  with Voice Mode at commit `618e45c`, with a shared `sendPortalTurn()` for
+  typed and spoken messages, Voice Mode's stop signal kept in
+  `activeTurnSignal` by the `EllivienPortalVoiceHost` bridge, errors worded by
+  `replyFailureNotice()`, and the read-aloud hook in `displayMessage()`.
 - **"with Voice Mode":** a Password + KV Sync portal from before 25 December
   2026 with Voice Mode at commit `849694d`, where the bridge passes the stop
   signal into `sendPortalTurn()`.

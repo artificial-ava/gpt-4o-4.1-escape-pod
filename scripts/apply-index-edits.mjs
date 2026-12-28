@@ -136,6 +136,7 @@ export function voiceBackupNote(html, glue) {
     'came back. With the Pod, closing voice mode stops the reply, so that would delete the recording of an\n' +
     'unanswered turn. Change this line so it checks the reply too (add "reply &&"):\n' +
     `  ${line.trim()}\n` +
+    'Any note in the Voice Mode files saying a reply is still saved when voice mode closes needs updating too.\n' +
     'See "Keep the recording of a cancelled turn" in integrations/voice-mode/README.md.'
   );
 }

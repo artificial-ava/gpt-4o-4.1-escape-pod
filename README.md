@@ -106,7 +106,8 @@ themselves.
 
 **With Ellivien Voice Mode:** tested with
 [Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode) at
-commit `849694d`, installed the usual way (with `sendPortalTurn()`). Spoken
+commit `618e45c` on the current portal (v0.1.5), and at commit `849694d` on
+an older one, each wired in with a shared `sendPortalTurn()`. Spoken
 turns go through the Pod's engine like typed ones, replies keep their
 read-aloud button, and closing voice mode stops a reply that's still being
 written. Without Voice Mode, nothing changes.

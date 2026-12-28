@@ -12,7 +12,8 @@ release (commit `bf323af`): the basic `index.html`, and
 replaces the basic portal when it's activated, and Ellivien's own tests check
 both pages. Both work with or without
 [Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode)
-(tested at commit `849694d`).
+(tested at commits `618e45c` and `849694d`; see
+[`../voice-mode/README.md`](../voice-mode/README.md)).
 
 ## 1. Copy the server files
 

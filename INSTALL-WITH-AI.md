@@ -13,7 +13,7 @@ and its current release, **v0.1.5** (commit `bf323af`). Use v0.1.3 or
 later: it fixes the Password + KV Sync version's first-device
 cloud restore. The portal may also have
 [Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode)
-(tested at commit `849694d`).
+(tested at commits `618e45c` and `849694d`).
 
 Reuse the portal's existing:
 
