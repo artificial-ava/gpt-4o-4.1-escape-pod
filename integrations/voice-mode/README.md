@@ -17,8 +17,11 @@ so with the Pod installed:
   that's still being written, stops it straight away, and the words drawn so
   far are taken away, as Voice Mode expects.
 - **Errors make sense in voice mode too.** A failed reply shows the Pod's
-  plain sentence (for example "The fine-tune is asleep…"), and a signed-out
-  reply brings up the portal's password screen.
+  plain sentence (for example "The fine-tune is asleep…"). A signed-out reply
+  says so ("You've been signed out. Reload the page and enter the portal
+  password again."), as Ellivien's portal does for typed messages, and brings
+  up the password screen only if the page's Voice Mode wiring has one to bring
+  up.
 
 ## It turns on by itself
 
@@ -116,7 +119,9 @@ Then check the list below.
    engine answers, and the reply has its read-aloud button.
 2. With **As it's written**, close voice mode while a reply is being written:
    it stops, and no half reply is left in the chat.
-3. Signed out, a spoken turn brings up the password screen.
+3. Signed out, a spoken turn says you've been signed out and to reload,
+   the same as a typed message. (If your Voice Mode wiring has its own
+   password screen for this, it comes up.)
 4. Typed messages work as before, and old replies still have their read-aloud
    button after reloading the page.
 5. On a portal without Voice Mode, everything works as before.
