@@ -1,0 +1,179 @@
+let activeTurnSignal = null;
+
+function chooseFlexRetry(delay) {
+  if (activeTurnSignal?.aborted) return Promise.resolve('cancel');
+  const dialog = document.createElement('dialog');
+  dialog.style.cssText = 'max-width:min(90vw,26rem);background:var(--bg-main,white);color:var(--text-main);border:2px solid var(--primary);border-radius:14px;padding:1.2rem';
+  dialog.innerHTML = `<form method="dialog">
+    <h3 id="flex-title">Flex is busy</h3>
+    <p style="margin:1em 0">This attempt was free. Standard costs twice as much and applies to this message only.</p>
+    <button value="cancel" autofocus>Cancel</button>
+    <button value="retry" disabled>Retry Flex</button>
+    <button value="standard">Use Standard once at full price</button>
+  </form>`;
+  dialog.setAttribute('aria-labelledby', 'flex-title');
+  document.body.append(dialog);
+  for (const button of dialog.querySelectorAll('button')) button.style.cssText = 'padding:10px;margin:4px';
+  const retry = dialog.querySelector('[value="retry"]');
+  const until = Date.now() + delay;
+  function tick() {
+    const seconds = Math.ceil((until - Date.now()) / 1000);
+    retry.disabled = seconds > 0;
+    retry.textContent = seconds > 0 ? 'Retry Flex in ' + seconds + 's' : 'Retry Flex';
+  }
+  tick();
+  const timer = setInterval(tick, 500);
+  return new Promise(resolve => {
+    dialog.onclose = () => {
+      clearInterval(timer);
+      const choice = dialog.returnValue;
+      dialog.remove();
+      resolve(choice);
+    };
+    dialog.showModal();
+  });
+}
+
+async function requestReply(payload, useFlex) {
+  for (let attempt = 0; ; attempt++) {
+    const response = await portalPost({ ...payload, useFlex });
+    if (response.ok) return response.json();
+    if (useFlex && response.status === 429) {
+      const data = await response.json();
+      if (data.flexCapacity === true) {
+        if (attempt >= 3) throw new Error('Flex is still busy. No charge for these attempts. Try later.');
+        const delay = data.retryMs ?? (1000 * 2 ** attempt + Math.random() * 500);
+        const choice = await chooseFlexRetry(delay);
+        if (choice === 'retry') continue;
+        if (choice === 'standard') {
+          useFlex = false;
+          continue;
+        }
+        throw new Error('Cancelled. This Flex attempt was free.');
+      }
+    }
+    throw new Error('API error: ' + response.status + '. No automatic retry. Check usage before resending.');
+  }
+}
+
+async function sendMessage() {
+  const text = input.value.trim();
+  if (!text || sendBtn.disabled) return;
+  if (flexToggle.checked && !flexVerified) {
+    alert('Flex is not verified. No message sent. Reload or turn off Flex in Display & context to use Standard.');
+    return;
+  }
+  if (!getCompanionSystemPrompt()) {
+    showCompanionPromptEditor();
+    return;
+  }
+
+  try {
+    await sendPortalTurn(text, { clearDraft: true });
+  } catch (error) {
+    console.error('Error:', error);
+    displayMessage('assistant', replyFailureNotice(error), null, { speakable: false });
+  } finally {
+    input.focus();
+  }
+}
+
+function replyFailureNotice(error) {
+  return /^(Cancelled\.|Flex is still busy|API error: )/.test(error.message)
+    ? error.message : 'Reply unconfirmed. You may still be charged. Check usage before resending.';
+}
+
+// One companion turn, shared by typed messages and Voice Mode. Throws on failure.
+async function sendPortalTurn(text, { clearDraft = false } = {}) {
+  const useFlexForMessage = flexToggle.checked;
+  const systemPrompt = getCompanionSystemPrompt();
+  input.disabled = true;
+  sendBtn.disabled = true;
+  const thread = getCurrentThread();
+
+  displayMessage('user', text);
+  thread.messages.push({ role: 'user', content: text });
+  thread.updated = Date.now();
+  updateThreadTitle(thread);
+  saveThreads();
+  renderThreadList();
+
+  if (clearDraft) {
+    input.value = '';
+    input.style.height = 'auto';
+  }
+
+  const typing = showTyping();
+
+  try {
+  const contextWindowSize = getContextWindowSize();
+  const liveMessages = contextWindowSize === 0 ? thread.messages : thread.messages.slice(-contextWindowSize);
+  const apiMessages = [
+    { role: 'system', content: `${systemPrompt}\n\n${getLocalTimeContext()}` },
+    ...liveMessages
+  ];
+
+    const data = await requestReply({
+      messages: apiMessages,
+      reasoningEffort: getReasoningEffort(),
+      verbosity: getTextVerbosity()
+    }, useFlexForMessage);
+    const assistantMessage = data.message || data.choices?.[0]?.message?.content;
+    if (!assistantMessage) throw new Error('API returned no assistant message');
+
+    typing.remove();
+
+    if (currentThreadId === thread.id) displayMessage('assistant', assistantMessage);
+    thread.messages.push({ role: 'assistant', content: assistantMessage });
+    thread.updated = Date.now();
+
+    saveThreads();
+    renderThreadList();
+
+    return assistantMessage;
+  } catch (error) {
+    typing.remove();
+    throw error;
+  } finally {
+    input.disabled = false;
+    sendBtn.disabled = false;
+  }
+}
+
+function portalTurnError(message) {
+  const error = new Error(message);
+  error.code = 'portal-turn';
+  return error;
+}
+
+// Bridge for Voice Mode (voice-mode/portal-voice.js).
+window.EllivienPortalVoiceHost = {
+  async sendTurn(text, { signal } = {}) {
+    if (sendBtn.disabled) throw portalTurnError('Wait for the current reply to finish.');
+    if (flexToggle.checked && !flexVerified) {
+      throw portalTurnError('Flex is not verified. No message sent. Reload or turn off Flex in Display & context to use Standard.');
+    }
+    if (!getCompanionSystemPrompt()) throw portalTurnError('Add your companion prompt in the sidebar first.');
+    if (signal?.aborted) throw signal.reason;
+    // A reply already requested is still saved to the thread if voice mode closes.
+    const closeFlexDialog = () => document.querySelector('dialog[aria-labelledby="flex-title"]')?.close('cancel');
+    signal?.addEventListener('abort', closeFlexDialog, { once: true });
+    activeTurnSignal = signal || null;
+    try {
+      return await sendPortalTurn(text);
+    } catch (error) {
+      console.error('Error:', error);
+      const notice = replyFailureNotice(error);
+      displayMessage('assistant', notice, null, { speakable: false });
+      throw portalTurnError(notice);
+    } finally {
+      signal?.removeEventListener('abort', closeFlexDialog);
+      activeTurnSignal = null;
+    }
+  },
+  ttsEndpoint: '',
+  getCompanionName: () => getCompanionName(),
+  hasCompanionPrompt: () => Boolean(getCompanionSystemPrompt()),
+  showCompanionPromptEditor: () => showCompanionPromptEditor(),
+  getMessageText: (row) => speakableMessages.get(row) || ''
+};

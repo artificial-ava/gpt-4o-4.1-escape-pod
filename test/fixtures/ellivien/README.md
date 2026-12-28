@@ -29,3 +29,12 @@ unchanged there.
 [Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode)
 (commit `849694d`) installed the usual way, so the tests apply the "with
 Voice Mode" edits to real Voice Mode code.
+
+`voice-mode-current-basic.js.txt` and `voice-mode-current-password-kv.js.txt`
+come from a test portal at release v0.1.5 (both pages) with
+[Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode) wired
+in by a coding AI: everything from `let activeTurnSignal` to the end of the
+`EllivienPortalVoiceHost` bridge (her `chooseFlexRetry()`, `requestReply()`
+and `sendMessage()`, and the wiring's `replyFailureNotice()`,
+`sendPortalTurn()` and bridge), unchanged. The tests apply the "current
+portal with Voice Mode" edits to it and run the result.

@@ -56,8 +56,11 @@ needs `escape-pod.js` beside it: without that file, chat stops working.
 Edits 2 to 9 check that the Pod loaded, and do nothing without it. With Voice Mode, the reply code is in
 `sendPortalTurn()` rather than `sendMessage()`, and Edits 1 and 2 have a
 "with Voice Mode" version for it. Ellivien's current portal has its own
-version of Edits 1 and 2 too ("current portal"). The script picks the one
-that matches. To apply them all at once, on both pages (run from the Pod's
+version of Edits 1 and 2 too ("current portal"), and so does the current
+portal with Voice Mode wired in as tested ("current portal with Voice
+Mode"). The script picks the one that matches. Voice Mode is wired
+differently in each portal: if the script stops at Edit 1 or 2 on a page
+with Voice Mode, see [`../voice-mode/README.md`](../voice-mode/README.md). To apply them all at once, on both pages (run from the Pod's
 folder):
 
 ```bash

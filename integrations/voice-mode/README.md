@@ -23,11 +23,11 @@ so with the Pod installed:
 ## It turns on by itself
 
 There's nothing extra to copy or paste. Install the Pod as usual
-([`../ellivien-portal/README.md`](../ellivien-portal/README.md)): with Voice
-Mode, the reply code lives in `sendPortalTurn()` instead of `sendMessage()`,
-and Edits 1 and 2 have a **"with Voice Mode"** version for it. The install
-script (`scripts/apply-index-edits.mjs`) picks the version that matches your
-page.
+([`../ellivien-portal/README.md`](../ellivien-portal/README.md)). With Voice
+Mode, the reply code usually lives in a function that typed and spoken
+messages share (such as `sendPortalTurn()`), and Edits 1 and 2 have versions
+for the wirings tested (below). The install script
+(`scripts/apply-index-edits.mjs`) picks the version that matches your page.
 
 The Pod adds the read-aloud button only if Voice Mode's
 `addVoiceModeReadAloud` is on the page, and stops a reply only if Voice Mode
@@ -35,12 +35,71 @@ sends a cancel signal. Without Voice Mode, neither happens.
 
 ## Tested with
 
-Ellivien Voice Mode at commit `849694d`, installed in a Password + KV Sync
-portal the usual way: with `sendPortalTurn()`, the `EllivienPortalVoiceHost`
-bridge and the read-aloud hook in `displayMessage()`. Voice Mode's portal
-glue is written for each portal, so if your `sendPortalTurn()` reads
-differently, Edit 1's "find" won't match and the install script stops. Then
-compare by hand rather than forcing it.
+Voice Mode doesn't come with one fixed way of being wired into Ellivien's
+portal: each install (usually by a coding AI) writes its own glue. Edits 1
+and 2 have versions for two wirings that have been tested:
+
+- **"current portal with Voice Mode":** Ellivien's portal v0.1.5 (both
+  pages), with a shared `sendPortalTurn()` for typed and spoken messages,
+  Voice Mode's stop signal kept in `activeTurnSignal` by the
+  `EllivienPortalVoiceHost` bridge, errors worded by `replyFailureNotice()`,
+  and the read-aloud hook in `displayMessage()`.
+- **"with Voice Mode":** a Password + KV Sync portal from before 25 December
+  2026 with Voice Mode at commit `849694d`, where the bridge passes the stop
+  signal into `sendPortalTurn()`.
+
+## If the install script stops at Edit 1 or 2
+
+Your page has Voice Mode wired some other way. Nothing has been changed.
+Make Edits 1 and 2 by hand (or have your coding AI make them), then run the
+script for the other seven:
+
+```bash
+node scripts/apply-index-edits.mjs --skip=1,2 path/to/portal/index.html
+```
+
+**Edit 1: get each reply from the Pod.** Wherever the page asks for the reply
+and shows it (in `sendMessage()`, or the function typed and spoken messages
+share), replace that with:
+
+```js
+const assistantMessage = await window.EscapePod.getReply({
+  messages: apiMessages,              // what the page was about to send
+  reasoningEffort: getReasoningEffort(),
+  verbosity: getTextVerbosity(),
+  useFlex: useFlexForMessage,         // her Flex choice for this message (current portal)
+  chooseFlexRetry,                    // her "Flex is busy" dialog (current portal)
+  thread,
+  typing,
+  container: messagesDiv,
+  render: renderMessageMarkup,
+  signal                              // Voice Mode's stop signal, in a spoken turn
+});
+```
+
+- **Use whatever name the page has for each value** (`apiMessages`, `thread`,
+  `typing` and so on). Leave out `useFlex` and `chooseFlexRetry` on a portal
+  from before 25 December 2026.
+- **Don't show the reply yourself.** `getReply()` draws it (with Voice Mode's
+  read-aloud button) only if its chat is still open. Keep everything after
+  it: saving the reply to the thread, and returning it to Voice Mode.
+- **The stop signal:** pass the one Voice Mode gives the bridge's
+  `sendTurn()` for this turn (in a typed message there's none). If Voice Mode
+  closes mid-reply, `getReply()` stops and throws the cancel. Catch it when
+  the signal has fired, and leave nothing behind: no reply saved, no error
+  shown. Return quietly; Voice Mode has already moved on.
+
+**Edit 2: say what went wrong.** Wherever the page words or shows a failed
+reply, typed or spoken, pass its own words through the Pod:
+
+```js
+const notice = window.EscapePod ? window.EscapePod.errorText(error, pageWords) : pageWords;
+```
+
+The Pod's own failures (an engine not set up, Flex busy, signed out) then get
+its plain sentence, and anything else keeps the page's words.
+
+Then check the list below.
 
 ## Worth knowing
 

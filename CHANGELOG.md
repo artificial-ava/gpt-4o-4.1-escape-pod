@@ -26,6 +26,15 @@ Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
   lost connection) says you may still be charged and to check usage before
   resending, instead of "try again". Failures the Pod can't explain use
   Ellivien's own wording on her current portal.
+- **Voice Mode on the current portal:** Edits 1 and 2 have a "current portal
+  with Voice Mode" version, built and tested against a real install
+  (Ellivien's v0.1.5, both pages). In a spoken turn, Voice Mode's stop signal
+  stops the reply, leaving nothing behind, and errors, typed or spoken, get
+  the Pod's wording. Voice Mode is wired differently in each portal, so the
+  Voice Mode guide now says how to make Edits 1 and 2 by hand, and the
+  install script has `--skip=1,2` for the other seven (and says so when it
+  finds Voice Mode it doesn't know). When two versions of an edit match and
+  one contains the other, the script now uses the more specific one.
 - **The MemFrags guide's `hooks.cjs` makes the fragment store on first use,**
   with a 3-second limit. Before, it made it as the file loaded, and MemFrags
   refuses without the Cloudflare settings, so a missing setting would have

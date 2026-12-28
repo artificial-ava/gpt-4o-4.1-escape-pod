@@ -18,6 +18,14 @@ version for it: it passes her Flex choice and her "Flex is busy" dialog to
 the Pod, and keeps her wording for failures the Pod can't explain. Pages
 from before 25 December 2026 use the other versions, exactly as before.
 
+Voice Mode has no single way of being wired into the current portal, so the
+"current portal with Voice Mode" versions of Edits 1 and 2 fit the wiring
+tested (Ellivien's portal v0.1.5, with Voice Mode wired in by a coding AI): a
+shared sendPortalTurn() for typed and spoken messages, Voice Mode's stop
+signal kept in activeTurnSignal, and errors worded by replyFailureNotice().
+If your page is wired another way and the script stops at Edit 1 or 2, make
+those two edits by hand, as integrations/voice-mode/README.md describes.
+
 First copy src/browser/escape-pod.js from the Pod into the portal, next to
 index.html, so the portal serves it at /escape-pod.js.
 
@@ -36,7 +44,10 @@ EDIT 1 of 9: get each reply from the Escape Pod
 Inside sendMessage(), the part that fetches the reply and shows it (with
 Voice Mode: inside sendPortalTurn()). The versions differ in a few lines, so
 FIND the block for your version, and use the REPLACE that goes with it.
-Ellivien's current portal matches "current portal".
+Ellivien's current portal matches "current portal". A current portal with
+Voice Mode, wired as tested (see the top of this file), matches "current
+portal with Voice Mode": the script uses that one, since it contains the
+plain one.
 
 --- find (basic, before 25 December 2026) ---
     const response = await fetch('/.netlify/functions/openai-proxy', {
@@ -100,6 +111,49 @@ Ellivien's current portal matches "current portal".
     if (currentThreadId === thread.id) displayMessage('assistant', assistantMessage);
 --- end find ---
 
+--- find (current portal with Voice Mode, basic) ---
+    const data = await requestReply({
+      messages: apiMessages,
+      reasoningEffort: getReasoningEffort(),
+      verbosity: getTextVerbosity()
+    }, useFlexForMessage);
+    const assistantMessage = data.message || data.choices?.[0]?.message?.content;
+    if (!assistantMessage) throw new Error('API returned no assistant message');
+
+    typing.remove();
+
+    if (currentThreadId === thread.id) displayMessage('assistant', assistantMessage);
+    thread.messages.push({ role: 'assistant', content: assistantMessage });
+    thread.updated = Date.now();
+
+    saveThreads();
+    renderThreadList();
+
+    return assistantMessage;
+--- end find ---
+
+--- find (current portal with Voice Mode, Password + KV) ---
+    const data = await requestReply({
+      messages: apiMessages,
+      reasoningEffort: getReasoningEffort(),
+      verbosity: getTextVerbosity()
+    }, useFlexForMessage);
+    const assistantMessage = data.message || data.choices?.[0]?.message?.content;
+    if (!assistantMessage) throw new Error('API returned no assistant message');
+
+    typing.remove();
+
+    if (currentThreadId === thread.id) displayMessage('assistant', assistantMessage);
+    thread.messages.push({ role: 'assistant', content: assistantMessage, timestamp: new Date().toISOString() });
+    thread.updated = Date.now();
+
+    saveThreads();
+    await markThreadDirty(thread.id);
+    renderThreadList();
+
+    return assistantMessage;
+--- end find ---
+
 --- find (with Voice Mode) ---
     const response = await fetch('/.netlify/functions/openai-proxy', {
       method: 'POST',
@@ -161,6 +215,83 @@ Ellivien's current portal matches "current portal".
     });
 --- end replace ---
 
+--- replace with (current portal with Voice Mode, basic) ---
+    // GPT-4o & GPT-4.1 Escape Pod (escape-pod.js): the reply comes from the chosen
+    // engine and is shown all at once or as it's written. getReply() shows
+    // it (only if this chat is still open), adds the sign-in header and Voice
+    // Mode's read-aloud button itself, and keeps the page's Flex choice and
+    // its "Flex is busy" choices. In a spoken turn, Voice Mode's stop signal
+    // (activeTurnSignal) stops the reply: closing voice mode or talking over
+    // it leaves no reply behind.
+    let assistantMessage;
+    try {
+      assistantMessage = await window.EscapePod.getReply({
+        messages: apiMessages,
+        reasoningEffort: getReasoningEffort(),
+        verbosity: getTextVerbosity(),
+        useFlex: useFlexForMessage,
+        chooseFlexRetry,
+        thread,
+        typing,
+        container: messagesDiv,
+        render: renderMessageMarkup,
+        signal: activeTurnSignal || undefined
+      });
+    } catch (error) {
+      if (activeTurnSignal && activeTurnSignal.aborted) {
+        typing.remove();
+        return '';
+      }
+      throw error;
+    }
+    thread.messages.push({ ...(window.EscapePod ? window.EscapePod.replyExtras() : {}), role: 'assistant', content: assistantMessage });
+    thread.updated = Date.now();
+
+    saveThreads();
+    renderThreadList();
+
+    return assistantMessage;
+--- end replace ---
+
+--- replace with (current portal with Voice Mode, Password + KV) ---
+    // GPT-4o & GPT-4.1 Escape Pod (escape-pod.js): the reply comes from the chosen
+    // engine and is shown all at once or as it's written. getReply() shows
+    // it (only if this chat is still open), adds the sign-in header and Voice
+    // Mode's read-aloud button itself, and keeps the page's Flex choice and
+    // its "Flex is busy" choices. In a spoken turn, Voice Mode's stop signal
+    // (activeTurnSignal) stops the reply: closing voice mode or talking over
+    // it leaves no reply behind.
+    let assistantMessage;
+    try {
+      assistantMessage = await window.EscapePod.getReply({
+        messages: apiMessages,
+        reasoningEffort: getReasoningEffort(),
+        verbosity: getTextVerbosity(),
+        useFlex: useFlexForMessage,
+        chooseFlexRetry,
+        thread,
+        typing,
+        container: messagesDiv,
+        render: renderMessageMarkup,
+        signal: activeTurnSignal || undefined
+      });
+    } catch (error) {
+      if (activeTurnSignal && activeTurnSignal.aborted) {
+        typing.remove();
+        return '';
+      }
+      throw error;
+    }
+    thread.messages.push({ ...(window.EscapePod ? window.EscapePod.replyExtras() : {}), role: 'assistant', content: assistantMessage, timestamp: new Date().toISOString() });
+    thread.updated = Date.now();
+
+    saveThreads();
+    await markThreadDirty(thread.id);
+    renderThreadList();
+
+    return assistantMessage;
+--- end replace ---
+
 --- replace with (with Voice Mode) ---
     // GPT-4o & GPT-4.1 Escape Pod (escape-pod.js): the reply comes from the chosen
     // engine and is shown all at once or as it's written. getReply() shows
@@ -183,7 +314,8 @@ EDIT 2 of 9: say what went wrong
 --------------------------------
 
 In sendMessage()'s catch block. (In the current portal, the line that shows
-her notice. With Voice Mode, sendMessage()'s catch
+her notice; in the current portal with Voice Mode, replyFailureNotice(), which
+words the errors of typed and spoken messages alike. With Voice Mode, sendMessage()'s catch
 shows the error's own message; spoken turns show theirs in voice mode, and
 the Pod's errors carry the same plain message there.)
 
@@ -193,6 +325,13 @@ the Pod's errors carry the same plain message there.)
 
 --- find (current portal) ---
     displayMessage('assistant', notice);
+--- end find ---
+
+--- find (current portal with Voice Mode) ---
+function replyFailureNotice(error) {
+  return /^(Cancelled\.|Flex is still busy|API error: )/.test(error.message)
+    ? error.message : 'Reply unconfirmed. You may still be charged. Check usage before resending.';
+}
 --- end find ---
 
 --- find (with Voice Mode) ---
@@ -205,6 +344,16 @@ the Pod's errors carry the same plain message there.)
 
 --- replace with (current portal) ---
     displayMessage('assistant', window.EscapePod ? window.EscapePod.errorText(error, notice) : notice);
+--- end replace ---
+
+--- replace with (current portal with Voice Mode) ---
+function replyFailureNotice(error) {
+  const notice = /^(Cancelled\.|Flex is still busy|API error: )/.test(error.message)
+    ? error.message : 'Reply unconfirmed. You may still be charged. Check usage before resending.';
+  // GPT-4o & GPT-4.1 Escape Pod (escape-pod.js): its own plain sentence for its
+  // failures, and these words for anything it can't explain.
+  return window.EscapePod ? window.EscapePod.errorText(error, notice) : notice;
+}
 --- end replace ---
 
 --- replace with (with Voice Mode) ---
