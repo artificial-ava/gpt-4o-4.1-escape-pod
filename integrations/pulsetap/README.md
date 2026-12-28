@@ -33,7 +33,10 @@ PulseTap.
 PulseTap keeps the last few messages of whatever chat is open, so it has
 something to base its next message on. If you've just been testing in the
 Lab, that's the Lab chat, and a later PulseTap could mention your test. It
-stops as soon as you use a normal chat again. The Pod doesn't change this,
+stops as soon as you use a normal chat again. The same goes for where a
+PulseTap lands: opening one from a notification goes to the chat PulseTap
+last saw, and adding one from the inbox puts it in the chat that's open, so
+either can be a Lab chat. The Pod doesn't change this,
 because it would mean changing PulseTap's own code in the page.
 
 ## It turns on by itself

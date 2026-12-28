@@ -102,8 +102,8 @@ Two things in her portal look for the page exactly as she wrote it.
 - **Her release packager** (`scripts/release-files.cjs`) lists the files that
   go into a release zip of the portal. Always add `escape-pod.js`,
   `ESCAPE-POD-LICENSE` and `ESCAPE-POD-NOTICE` to its `included` list. Her
-  GitHub setup builds a zip on every push and publishes one for each version
-  tag, and a portal built from a zip without `escape-pod.js` can't chat
+  GitHub setup builds a zip to check it for every pull request and push to
+  `main`, and publishes one for each version tag, and a portal built from a zip without `escape-pod.js` can't chat
   (Edit 1 needs it). Deploying a folder to Netlify doesn't use the packager.
 
 ## 4. Merge the Worker route (Password + KV Sync version)

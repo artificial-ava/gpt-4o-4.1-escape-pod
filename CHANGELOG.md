@@ -57,8 +57,8 @@ Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
   chats are unchanged.
 - **The install guide covers Ellivien's own tests and release zip:** a
   one-line test update that passes with or without the Pod, and the Pod's
-  files, always, in her release packager (her GitHub setup builds a zip on
-  every push).
+  files, always, in her release packager (her GitHub setup builds a zip for
+  every pull request and push to `main`).
 - **Install into both pages,** basic and Password + KV: the activation folder
   replaces the portal when it's activated, and her tests check both.
 - **The guide now says plainly that Edit 1 needs `escape-pod.js`:** it hands
