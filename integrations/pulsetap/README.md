@@ -40,9 +40,20 @@ PulseTap remembers the chat you're in, so the Pod keeps the Lab out of it:
   added: open a normal chat, then add it from PulseTap's inbox.
 
 PulseTap's own code isn't changed: the Pod steps in front of two of its
-steps in the page (`queuePulseTapContextSync` and
-`addPulseTapMessageToCurrentThread`, as PulseTap's guide names them), and
-only in the Lab. If an install names them differently, nothing changes.
+steps in the page, and only in the Lab. It finds them by name:
+
+- `queuePulseTapContextSync()`, the name PulseTap's guide gives the step
+  that saves the recent chat.
+- `addPulseTapMessageToCurrentThread(pulseTap)`, the step that adds a
+  PulseTap from the inbox to a chat. **PulseTap's guide leaves this one to
+  each install, so when installing PulseTap, use this name:** a global
+  function (not inside a module) that adds the PulseTap to the chat named by
+  `pulseTap.threadId`, or to the open chat when that chat doesn't exist.
+  The Pod changes `pulseTap.threadId` to send a PulseTap away from the Lab.
+  If PulseTap is already installed under another name, rename it.
+
+If an install names them differently, nothing breaks, but the Lab isn't
+kept out of that step.
 
 One side effect: chatting in the Lab doesn't count as chatting for PulseTap,
 so it may reach out while you're testing, as it might while you're away. Its

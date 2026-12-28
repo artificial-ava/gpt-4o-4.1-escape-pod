@@ -2205,8 +2205,12 @@
   // PulseTap (Ellivien's notifications) remembers the chat you're in, so
   // without this a Lab chat could shape a PulseTap, and a PulseTap could land
   // in a Lab chat. PulseTap's own code isn't changed: the Pod steps in front
-  // of two of its steps, by the names PulseTap's guide gives them, and only
-  // for the Lab. If a portal names them differently, nothing changes.
+  // of two of its steps, and only for the Lab. It finds them by name:
+  // queuePulseTapContextSync (named in PulseTap's guide) and
+  // addPulseTapMessageToCurrentThread(pulseTap), which adds a PulseTap to the
+  // chat pulseTap.threadId names (PulseTap's guide leaves that one to each
+  // install, so integrations/pulsetap/README.md asks for this name). If a
+  // portal names them differently, nothing changes.
   function threadById(id) {
     try {
       // eslint-disable-next-line no-undef

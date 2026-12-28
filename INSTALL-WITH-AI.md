@@ -74,7 +74,10 @@ Optional:
 
 - **MemFrags** (only if the portal already has it working): follow
   `integrations/memfrags/README.md`.
-- **PulseTap:** nothing to install; see `integrations/pulsetap/README.md`.
+- **PulseTap:** nothing to install for the awake notification. To keep Lab
+  chats out of PulseTap, the portal's function that adds a PulseTap to a chat
+  must be named `addPulseTapMessageToCurrentThread`; see "Lab chats and
+  PulseTap" in `integrations/pulsetap/README.md`.
 - **Voice Mode:** nothing extra to install; see
   `integrations/voice-mode/README.md`. Voice Mode is wired differently in
   each portal: if the script stops at Edit 1 or 2, make those two by hand as
