@@ -104,7 +104,10 @@ function buildResponseRequest({ messages, reasoningEffort, verbosity, useFlex = 
   const config = getModelConfig(env);
   const body = {
     model: config.model,
-    input: messages,
+    input: messages.map(message => ({
+      role: message.role,
+      content: message.content,
+    })),
     max_output_tokens: config.maxOutputTokens,
     prompt_cache_key: config.promptCacheKey,
     store: false,

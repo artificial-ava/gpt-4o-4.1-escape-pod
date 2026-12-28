@@ -2,7 +2,7 @@
 
 `openai-model-config.js` is copied unchanged from the
 [Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal)
-at commit `048f8cb` (her Flex update of 25 December 2026), so the Escape
+at release v0.1.5 (commit `bf323af`), so the Escape
 Pod's tests build OpenAI requests with the portal's real request builder.
 `openai-model-config-before-flex.js` is the same file at commit `7f8eeb1`
 (unchanged in release v0.1.3), so the tests also check that an older portal
@@ -20,8 +20,9 @@ same two files, so the tests apply the Pod's index.html edits to her real
 code.
 
 `send-message-flex-basic.js.txt` and `send-message-flex-password-kv.js.txt`
-are her `sendMessage()` copied unchanged from both files at commit `048f8cb`,
-after her Flex update. Her thread functions are unchanged there.
+are her `sendMessage()` copied unchanged from both files at commit `048f8cb`
+(v0.1.4, her Flex update), and unchanged in v0.1.5. Her thread functions are
+unchanged there.
 
 `send-portal-turn-voice-mode.js.txt` is `sendPortalTurn()` and
 `sendMessage()` copied unchanged from a Password + KV Sync portal with

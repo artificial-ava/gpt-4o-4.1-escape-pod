@@ -2,8 +2,8 @@
 
 ## 1.1.0 (28 December 2026)
 
-Works with Ellivien's portal update of 25 December 2026 (optional Flex
-processing), as well as with v0.1.3.
+Works with Ellivien's portal from v0.1.4 (25 December 2026, with optional
+Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
 
 ### Added
 
@@ -53,7 +53,7 @@ processing), as well as with v0.1.3.
 - An AI asked to install the Pod can summarise the changes briefly and carry
   on, then report every change afterwards.
 - The tests now include her `sendMessage()` and `openai-model-config.js`
-  from her current version (commit `048f8cb`), alongside the earlier ones.
+  from her current release, v0.1.5 (commit `bf323af`), alongside the earlier ones.
 
 ## 1.0.0 (15 December 2026)
 
