@@ -141,7 +141,7 @@ ZIP.
 
 ## Optional extras
 
-- **[Ellivien PulseTap](https://github.com/ellivien/pulsetap):** if your portal
+- **[Ellivien PulseTap](https://github.com/ellivien/ellivien-pulsetap):** if your portal
   has it, the Pod sends a "your companion is awake" notification when the
   fine-tune finishes waking. It turns on by itself. See
   [`integrations/pulsetap/README.md`](integrations/pulsetap/README.md).

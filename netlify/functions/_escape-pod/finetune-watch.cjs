@@ -4,7 +4,7 @@
  * GPT-4o & GPT-4.1 Escape Pod — the optional "awake" notification for the fine-tune.
  *
  * Only for portals that already have Ellivien's PulseTap
- * (github.com/ellivien/pulsetap). It uses PulseTap's own pieces from
+ * (github.com/ellivien/ellivien-pulsetap). It uses PulseTap's own pieces from
  * netlify/functions/pulsetap-common.cjs, so nothing about PulseTap changes:
  *   getPulseTapStore            PulseTap's saved data, opened its own way
  *   getPulseTapSubscriptions    the phones and browsers subscribed to it

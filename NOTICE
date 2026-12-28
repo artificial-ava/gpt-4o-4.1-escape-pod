@@ -16,7 +16,7 @@ after her update of 25 December 2026 (test/fixtures/ellivien/send-message-*.js.t
 thread-functions-*.js.txt), to test the Pod's edits against her real code.
 
 Its optional "awake" notification works with Ellivien PulseTap
-(https://github.com/ellivien/pulsetap, Copyright 2026 Ellivien, Apache
+(https://github.com/ellivien/ellivien-pulsetap, Copyright 2026 Ellivien, Apache
 License 2.0) and calls PulseTap's own code in the portal it's installed in.
 The tests include PulseTap's netlify/functions/pulsetap-common.cjs unchanged
 (test/fixtures/pulsetap/pulsetap-common.cjs), used only by the tests.

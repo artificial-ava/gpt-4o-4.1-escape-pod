@@ -1,6 +1,6 @@
 # Optional: the "awake" notification, with Ellivien PulseTap
 
-**Only if your portal already has [Ellivien PulseTap](https://github.com/ellivien/pulsetap)
+**Only if your portal already has [Ellivien PulseTap](https://github.com/ellivien/ellivien-pulsetap)
 working.** Without PulseTap, skip this page: nothing here needs installing,
 and the fine-tune's pill in the portal still shows when it's awake.
 
@@ -20,6 +20,19 @@ It's a status notice, not something the companion chose to say, so it isn't
 saved to PulseTap's inbox or its delivery record. It uses PulseTap's own saved
 subscriptions, keys, sender and icon, and removes expired subscriptions the
 way PulseTap does.
+
+It comes even when PulseTap is turned off. That's on purpose: you asked for
+it by tapping **Wake**, and PulseTap's off switch is for the companion's own
+messages. To stop it on one phone or browser, unsubscribe that device in
+PulseTap.
+
+## Lab chats and PulseTap
+
+PulseTap keeps the last few messages of whatever chat is open, so it has
+something to base its next message on. If you've just been testing in the
+Lab, that's the Lab chat, and a later PulseTap could mention your test. It
+stops as soon as you use a normal chat again. The Pod doesn't change this,
+because it would mean changing PulseTap's own code in the page.
 
 ## It turns on by itself
 
