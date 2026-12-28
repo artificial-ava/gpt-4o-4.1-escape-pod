@@ -112,6 +112,13 @@ turns go through the Pod's engine like typed ones, replies keep their
 read-aloud button, and closing voice mode stops a reply that's still being
 written. Without Voice Mode, nothing changes.
 
+**With Ellivien PulseTap:** tested with
+[Ellivien PulseTap](https://github.com/ellivien/ellivien-pulsetap) at commit
+`1439a29` on the current portal (v0.1.5), on its own and alongside MemFrags
+and Voice Mode. The awake notification arrives, Lab chats stay out of
+PulseTap, and replies in a chat with a PulseTap in it work as usual.
+Without PulseTap, nothing changes.
+
 **Updating your portal to Ellivien's current version?** Update the portal first
 (her README's "Updating a matching starter" says how), then put the Pod back
 in: copy `escape-pod.js` again and run the install script on both new
@@ -143,7 +150,9 @@ ZIP.
 
 - **[Ellivien PulseTap](https://github.com/ellivien/ellivien-pulsetap):** if your portal
   has it, the Pod sends a "your companion is awake" notification when the
-  fine-tune finishes waking. It turns on by itself. See
+  fine-tune finishes waking, and keeps Lab chats out of PulseTap: a Lab test
+  never shapes a PulseTap, and a PulseTap never lands in a Lab chat. Both
+  turn on by themselves (one name matters when installing PulseTap). See
   [`integrations/pulsetap/README.md`](integrations/pulsetap/README.md).
   It uses a Netlify background function, which Netlify's current plans
   include; on an older plan without them, there's simply no notification.
