@@ -90,7 +90,12 @@ const assistantMessage = await window.EscapePod.getReply({
   `sendTurn()` for this turn (in a typed message there's none). If Voice Mode
   closes mid-reply, `getReply()` stops and throws the cancel. Catch it when
   the signal has fired, and leave nothing behind: no reply saved, no error
-  shown. Return quietly; Voice Mode has already moved on.
+  shown. Return an empty reply (`''`); Voice Mode has already moved on.
+- **Keep the recording of a cancelled turn.** Voice Mode keeps a backup of
+  each recording until a reply comes back, and a cancelled turn should keep
+  it (in Voice settings → Recovery). If the Voice Mode glue deletes the
+  backup after a turn, make sure it does so only when a reply actually came
+  back, not for the empty one a cancelled turn returns.
 
 **Edit 2: say what went wrong.** Wherever the page words or shows a failed
 reply, typed or spoken, pass its own words through the Pod:
@@ -111,7 +116,9 @@ Then check the list below.
   starts when the reply is finished.
 - **A cancelled turn keeps your message.** The portal saves what you said
   before the reply starts (that's the portal's own behaviour), so cancelling
-  leaves your message in the chat without an answer.
+  leaves your message in the chat without an answer. Voice Mode also keeps
+  that turn's recording in Voice settings → Recovery, as long as its glue
+  deletes recordings only after a real reply (see above).
 
 ## Checks
 
