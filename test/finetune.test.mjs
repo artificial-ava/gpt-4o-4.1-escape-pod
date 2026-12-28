@@ -707,3 +707,63 @@ test('not free hosting: a missing deployment is never rebuilt by the check', asy
   }
   assert.equal(azure.armCalls('PUT').length, 1);
 });
+
+test('a slow wake isn’t idle: still being created after the quiet minutes, it stays up', async () => {
+  const { deps, azure, advance } = setup();
+  await control.wake(deps);
+  advance(11);
+  const waking = await control.getStatus(deps);
+  assert.equal(waking.state, 'waking');
+  assert.equal(waking.sleepsInMinutes, 10, 'the quiet clock hasn’t started');
+  assert.deepEqual(await control.tick(deps), { action: 'none' });
+  assert.equal((await control.getStatus(deps)).state, 'waking');
+  // Azure finishes at 14 minutes; the quiet minutes start then.
+  advance(3);
+  azure.setState('Succeeded');
+  await control.tick(deps);
+  advance(9);
+  assert.deepEqual(await control.tick(deps), { action: 'none' });
+  advance(1);
+  assert.deepEqual(await control.tick(deps), { action: 'slept', reason: 'idle' });
+});
+
+test('the check notices a finished wake even with the portal closed', async () => {
+  const { deps, azure, advance } = setup();
+  await control.wake(deps);
+  advance(6);
+  azure.setState('Succeeded');
+  await control.tick(deps);
+  advance(10);
+  assert.deepEqual(await control.tick(deps), { action: 'slept', reason: 'idle' }, '10 quiet minutes after it was ready');
+});
+
+test('a slow wake still uses minutes, and stops when they run out', async () => {
+  const { deps, advance } = setup();
+  await control.wake(deps);
+  advance(30);
+  assert.deepEqual(await control.tick(deps), { action: 'slept', reason: 'out-of-minutes' });
+});
+
+test('a wake Azure gives up on is put back to sleep, and the pill says so', async () => {
+  const { deps, azure, advance } = setup();
+  await control.wake(deps);
+  advance(4);
+  azure.setState('Failed');
+  assert.deepEqual(await control.tick(deps), { action: 'slept', reason: 'wake-failed' });
+  const status = await control.getStatus(deps);
+  assert.equal(status.state, 'asleep');
+  assert.equal(status.wakeFailed, true);
+  assert.equal(status.minutesAvailable, 26, 'only the minutes it was waking');
+  advance(31);
+  assert.equal((await control.getStatus(deps)).wakeFailed, undefined, 'the note goes after half an hour');
+});
+
+test('the pill shows Azure’s failed wake', async () => {
+  const { deps, azure, advance } = setup();
+  await control.wake(deps);
+  advance(2);
+  azure.setState('Canceled');
+  const status = await control.getStatus(deps);
+  assert.equal(status.state, 'asleep');
+  assert.equal(status.wakeFailed, true);
+});

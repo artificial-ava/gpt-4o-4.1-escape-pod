@@ -635,3 +635,11 @@ test('the engine buttons: unset engines grayed out; a basic portal can’t switc
   assert.ok(basicView.buttons.every((b) => b.disabled));
   assert.match(basicView.note, /Password \+ KV/);
 });
+
+test('the fine-tune pill says when Azure couldn’t finish waking it', () => {
+  const { pillView } = loadPod()._internals;
+  const view = pillView({ configured: true, state: 'asleep', canWake: true, minutesAvailable: 26, wakeFailed: true });
+  assert.match(view.problem, /Azure couldn’t finish waking the fine-tune/);
+  assert.equal(view.button.action, 'wake');
+  assert.equal(pillView({ configured: true, state: 'asleep', canWake: true, minutesAvailable: 26 }).problem, '');
+});

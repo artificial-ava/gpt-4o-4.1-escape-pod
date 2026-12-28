@@ -75,6 +75,13 @@ Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
 
 ### Fixed
 
+- **A slow fine-tune wake is no longer put to sleep halfway.** The quiet
+  minutes counted from the Wake tap, so when Azure took more than 10 minutes
+  to create the deployment, the Pod deleted it as idle. They now count from
+  when it's awake, and the every-minute check notices that even with the
+  portal closed. A wake Azure gives up on is put back to sleep, and the pill
+  says so instead of "Waking…" forever.
+
 - **The Lab stays out of PulseTap.** A Lab chat isn't the real companion, so
   while you're in the Lab, PulseTap keeps the last real chat as its context,
   and a PulseTap that would land in a Lab chat goes to your latest normal

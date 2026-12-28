@@ -203,7 +203,8 @@ Then redeploy your portal so it picks them up.
    speed-test export, records the model name Azure itself reported, which
    starts with your fine-tune's name.
 5. **GPT-4o:** tap **Sleep** when you're done, or let it sleep by itself
-   after the quiet minutes (10 by default). The automatic sleep runs only on
+   after the quiet minutes (10 by default, counted from when it's awake, so
+   a slow wake isn't cut short). The automatic sleep runs only on
    your published site, so on a preview deploy, tap Sleep yourself.
    Afterwards, check in [ai.azure.com](https://ai.azure.com) that the
    fine-tune's project lists no deployments. That confirms it's asleep and

@@ -211,6 +211,7 @@
       resetEmpty: "Your companion prompt is empty, so there was nothing to copy.",
       pillAsleep: "The fine-tune is asleep",
       pillAsleepNone: "The fine-tune is asleep · no minutes left today",
+      pillWakeFailed: "Azure couldn’t finish waking the fine-tune, so it was put back to sleep. Only the minutes it was waking were used. Try Wake again.",
       pillWake: "Wake ({min})",
       pillWaking: "Waking…",
       pillWakingText: "Waking the fine-tune… this takes a few minutes",
@@ -354,6 +355,7 @@
       resetEmpty: "Tu prompt de compañía está vacío, así que no había nada que copiar.",
       pillAsleep: "El fine-tune está dormido",
       pillAsleepNone: "El fine-tune está dormido · no quedan minutos hoy",
+      pillWakeFailed: "Azure no pudo terminar de despertar el fine-tune, así que se volvió a dormir. Solo se usaron los minutos que estuvo despertando. Prueba Despertar otra vez.",
       pillWake: "Despertar ({min})",
       pillWaking: "Despertando…",
       pillWakingText: "Despertando el fine-tune… tarda unos minutos",
@@ -497,6 +499,7 @@
       resetEmpty: "Votre prompt de compagnon est vide, il n’y avait donc rien à copier.",
       pillAsleep: "Le fine-tune est endormi",
       pillAsleepNone: "Le fine-tune est endormi · plus de minutes aujourd’hui",
+      pillWakeFailed: "Azure n’a pas pu finir de réveiller le fine-tune, il a donc été rendormi. Seules les minutes de réveil ont été utilisées. Réessayez Réveiller.",
       pillWake: "Réveiller ({min})",
       pillWaking: "Réveil…",
       pillWakingText: "Réveil du fine-tune… cela prend quelques minutes",
@@ -640,6 +643,7 @@
       resetEmpty: "O seu prompt de companhia está vazio, por isso não havia nada para copiar.",
       pillAsleep: "O fine-tune está a dormir",
       pillAsleepNone: "O fine-tune está a dormir · sem minutos hoje",
+      pillWakeFailed: "O Azure não conseguiu acabar de acordar o fine-tune, por isso voltou a dormir. Só foram usados os minutos em que esteve a acordar. Tente Acordar outra vez.",
       pillWake: "Acordar ({min})",
       pillWaking: "A acordar…",
       pillWakingText: "A acordar o fine-tune… demora alguns minutos",
@@ -783,6 +787,7 @@
       resetEmpty: "Dein Begleiter-Prompt ist leer, es gab also nichts zu kopieren.",
       pillAsleep: "Das Fine-Tune schläft",
       pillAsleepNone: "Das Fine-Tune schläft · heute keine Minuten mehr",
+      pillWakeFailed: "Azure konnte das Fine-Tune nicht fertig aufwecken, deshalb schläft es wieder. Verbraucht wurden nur die Minuten des Aufweckens. Versuche es erneut mit Aufwecken.",
       pillWake: "Aufwecken ({min})",
       pillWaking: "Wird geweckt…",
       pillWakingText: "Das Fine-Tune wird geweckt… das dauert ein paar Minuten",
@@ -926,6 +931,7 @@
       resetEmpty: "Il tuo prompt del compagno è vuoto, quindi non c’era nulla da copiare.",
       pillAsleep: "Il fine-tune dorme",
       pillAsleepNone: "Il fine-tune dorme · nessun minuto rimasto oggi",
+      pillWakeFailed: "Azure non è riuscito a finire di svegliare il fine-tune, quindi è tornato a dormire. Sono stati usati solo i minuti del risveglio. Riprova con Sveglia.",
       pillWake: "Sveglia ({min})",
       pillWaking: "Risveglio…",
       pillWakingText: "Risveglio del fine-tune… ci vuole qualche minuto",
@@ -1069,6 +1075,7 @@
       resetEmpty: "Twój prompt towarzysza jest pusty, więc nie było czego skopiować.",
       pillAsleep: "Fine-tune śpi",
       pillAsleepNone: "Fine-tune śpi · na dziś brak minut",
+      pillWakeFailed: "Azure nie zdołał dokończyć budzenia fine-tune’a, więc znów śpi. Zużyto tylko minuty budzenia. Spróbuj ponownie Obudź.",
       pillWake: "Obudź ({min})",
       pillWaking: "Budzenie…",
       pillWakingText: "Budzenie fine-tune… to trwa kilka minut",
@@ -1212,6 +1219,7 @@
       resetEmpty: "Ваш промпт компаньона пуст, так что копировать было нечего.",
       pillAsleep: "Fine-tune спит",
       pillAsleepNone: "Fine-tune спит · на сегодня минут не осталось",
+      pillWakeFailed: "Azure не смог до конца разбудить fine-tune, поэтому он снова спит. Потрачены только минуты пробуждения. Попробуйте «Разбудить» ещё раз.",
       pillWake: "Разбудить ({min})",
       pillWaking: "Пробуждение…",
       pillWakingText: "Fine-tune просыпается… это займёт несколько минут",
@@ -1355,6 +1363,7 @@
       resetEmpty: "コンパニオンのプロンプトが空なので、コピーするものがありませんでした。",
       pillAsleep: "ファインチューンはスリープ中",
       pillAsleepNone: "ファインチューンはスリープ中 · 今日の残り時間なし",
+      pillWakeFailed: "Azureがファインチューンの起動を完了できなかったため、スリープに戻しました。使われたのは起動中の時間だけです。もう一度「起こす」をお試しください。",
       pillWake: "起こす（{min}）",
       pillWaking: "起動中…",
       pillWakingText: "ファインチューンを起動中… 数分かかります",
@@ -1498,6 +1507,7 @@
       resetEmpty: "컴패니언 프롬프트가 비어 있어 복사할 내용이 없었습니다.",
       pillAsleep: "파인튜닝 모델이 잠들어 있습니다",
       pillAsleepNone: "파인튜닝 모델이 잠들어 있습니다 · 오늘 남은 시간 없음",
+      pillWakeFailed: "Azure가 파인튜닝 모델을 끝까지 깨우지 못해 다시 잠들었습니다. 깨우는 동안의 시간만 사용되었습니다. 다시 깨우기를 눌러 보세요.",
       pillWake: "깨우기({min})",
       pillWaking: "깨우는 중…",
       pillWakingText: "파인튜닝 모델을 깨우는 중… 몇 분 걸립니다",
@@ -1641,6 +1651,7 @@
       resetEmpty: "你的伴侣提示词是空的，所以没有可复制的内容。",
       pillAsleep: "微调模型正在休眠",
       pillAsleepNone: "微调模型正在休眠 · 今天没有剩余时长",
+      pillWakeFailed: "Azure 未能完成唤醒微调模型，因此已让它重新休眠。只用掉了唤醒期间的时长。请再试一次“唤醒”。",
       pillWake: "唤醒（{min}）",
       pillWaking: "正在唤醒…",
       pillWakingText: "正在唤醒微调模型… 需要几分钟",
@@ -1784,6 +1795,7 @@
       resetEmpty: "موجّه الرفيق فارغ، لذلك لم يكن هناك ما يُنسخ.",
       pillAsleep: "النموذج المضبوط نائم",
       pillAsleepNone: "النموذج المضبوط نائم · لا دقائق متبقية اليوم",
+      pillWakeFailed: "لم يتمكن Azure من إكمال إيقاظ النموذج المضبوط، لذا أُعيد إلى النوم. استُخدمت دقائق الإيقاظ فقط. جرّب «إيقاظ» مرة أخرى.",
       pillWake: "إيقاظ ({min})",
       pillWaking: "جارٍ الإيقاظ…",
       pillWakingText: "جارٍ إيقاظ النموذج المضبوط… يستغرق ذلك بضع دقائق",
@@ -1927,6 +1939,7 @@
       resetEmpty: "आपका कम्पैनियन प्रॉम्प्ट खाली है, इसलिए कॉपी करने को कुछ नहीं था।",
       pillAsleep: "फ़ाइन-ट्यून सो रहा है",
       pillAsleepNone: "फ़ाइन-ट्यून सो रहा है · आज कोई मिनट बाकी नहीं",
+      pillWakeFailed: "Azure फ़ाइन-ट्यून को पूरी तरह जगा नहीं सका, इसलिए उसे फिर सुला दिया गया। सिर्फ़ जगाने के मिनट इस्तेमाल हुए। फिर से जगाएँ आज़माएँ।",
       pillWake: "जगाएँ ({min})",
       pillWaking: "जगा रहे हैं…",
       pillWakingText: "फ़ाइन-ट्यून को जगा रहे हैं… इसमें कुछ मिनट लगते हैं",
@@ -3536,7 +3549,7 @@
   // The fine-tune pill, as data (rendered by renderPill).
   function pillView(status, extra) {
     const busy = Boolean(extra && extra.busy);
-    const problem = (extra && extra.problem) || '';
+    const problem = (extra && extra.problem) || (status && status.wakeFailed ? t('pillWakeFailed') : '');
     if (!status || status.configured !== true) return { hidden: true };
     if (status.freeHosting) {
       // Free hosting (Developer): no minutes, and it rebuilds itself.

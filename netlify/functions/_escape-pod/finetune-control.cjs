@@ -17,8 +17,10 @@
  *     including the few minutes it takes to come up. At least 5 minutes are
  *     needed to wake.
  *   - Sleep happens on its own (the scheduled check runs every minute) when
- *     no message has used it for FINETUNE_IDLE_MINUTES (10) or the minutes
- *     run out. It's never woken without a tap.
+ *     no message has used it for FINETUNE_IDLE_MINUTES (10), counted from
+ *     when it's awake, or the minutes run out. If Azure gives up creating
+ *     it, it's put back to sleep and the pill says so. It's never woken
+ *     without a tap.
  *
  * GPT-4.1 (free hosting): Azure's Developer deployment type has no hourly
  * fee, only the per-token cost of each message, but Azure may remove a
@@ -301,11 +303,23 @@ function minutesLeft(state, nowMs) {
   return Math.max(0, Number(state.balance || 0) - minutesAwake(state, nowMs));
 }
 
+// Quiet minutes count only once it's awake: Azure can take more than the
+// quiet minutes to create the deployment, and a wake still being created
+// isn't idle.
 function idleMinutes(state, nowMs) {
-  return (
-    (nowMs - Math.max(Number(state.awake.lastUsedAt || 0), Number(state.awake.readyAt || 0), Number(state.awake.startedAt))) /
-    MINUTE
-  );
+  if (!state.awake.readyAt) return 0;
+  return (nowMs - Math.max(Number(state.awake.lastUsedAt || 0), Number(state.awake.readyAt))) / MINUTE;
+}
+
+// Azure gave up creating the deployment.
+function wakeFailed(deployment) {
+  return Boolean(deployment) && /^(failed|canceled)$/i.test(deployment.provisioningState);
+}
+
+// The last wake failed on Azure's side, in the last half hour.
+function recentWakeFailure(state, nowMs) {
+  const last = state.history[state.history.length - 1];
+  return Boolean(last && last.reason === 'wake-failed' && nowMs - Number(last.endedAt) < 30 * MINUTE);
 }
 
 function settle(state, nowMs, reason) {
@@ -371,7 +385,13 @@ function publicStatus(state, nowMs, deployment, config) {
   };
   const left = minutesLeft(state, nowMs);
   if (!state.awake) {
-    return { state: 'asleep', minutesAvailable: Math.floor(left), canWake: left >= MIN_WAKE_MINUTES, ...settings };
+    return {
+      state: 'asleep',
+      minutesAvailable: Math.floor(left),
+      canWake: left >= MIN_WAKE_MINUTES,
+      ...(recentWakeFailure(state, nowMs) ? { wakeFailed: true } : {}),
+      ...settings
+    };
   }
   const ready = Boolean(state.awake.readyAt) || deployment?.provisioningState === 'Succeeded';
   return {
@@ -415,6 +435,12 @@ async function getStatus(options = {}) {
   else if (state.awake) {
     deployment = await readDeployment(config, deps);
     if (deployment?.provisioningState === 'Succeeded') state.awake.readyAt = nowMs;
+    else if (!config.freeHosting && wakeFailed(deployment)) {
+      await deleteDeployment(config, deps);
+      settle(state, nowMs, 'wake-failed');
+      deployment = null;
+      await saveState(state, deps);
+    }
   }
   if (options.visible || state.awake?.readyAt === nowMs) await saveState(state, deps);
   return { ...publicStatus(state, nowMs, deployment, config), configured: true };
@@ -554,6 +580,20 @@ async function tick(options = {}) {
     return { action: stray ? 'deleted-stray' : 'none' };
   }
   if (config.freeHosting) return freeTick(state, nowMs, config, deps);
+  // Still waking: notice when Azure has finished (the quiet minutes start
+  // then) or given up. Minutes still count while it's being created.
+  if (!state.awake.readyAt) {
+    const deployment = await readDeployment(config, deps);
+    if (deployment?.provisioningState === 'Succeeded') {
+      state.awake.readyAt = nowMs;
+      await saveState(state, deps);
+    } else if (wakeFailed(deployment)) {
+      await deleteDeployment(config, deps);
+      settle(state, nowMs, 'wake-failed');
+      await saveState(state, deps);
+      return { action: 'slept', reason: 'wake-failed' };
+    }
+  }
   const reason =
     minutesLeft(state, nowMs) <= 0 ? 'out-of-minutes' : idleMinutes(state, nowMs) >= config.idleMinutes ? 'idle' : '';
   if (!reason) return { action: 'none' };

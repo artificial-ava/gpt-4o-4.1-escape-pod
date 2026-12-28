@@ -206,7 +206,7 @@ Three settings decide how long the fine-tune can be awake:
 | --- | --- | --- |
 | `FINETUNE_DAILY_MINUTES` | Minutes added each day | 30 |
 | `FINETUNE_MAX_MINUTES` | The most minutes that can be saved up; unused minutes roll over until they reach this | 60 |
-| `FINETUNE_IDLE_MINUTES` | Quiet minutes before it goes to sleep by itself | 10 |
+| `FINETUNE_IDLE_MINUTES` | Quiet minutes before it goes to sleep by itself, counted from when it's awake | 10 |
 
 For example, with the defaults: use 10 minutes today, and tomorrow you have
 50 (20 left over, plus 30). Use none for two days and it stops at 60. For no
