@@ -94,9 +94,8 @@ Optional:
 
 Run `npm test` in this repository and the portal's own tests (one of the
 portal's tests needs a one-line update after Edit 1, and its release
-packager needs the Pod's files listed only if the owner builds a release
-zip: see "Ellivien's own tests and release zip" in
-`integrations/ellivien-portal/README.md`). Then, on a
+packager always needs the Pod's files listed: see "Ellivien's own tests and
+release zip" in `integrations/ellivien-portal/README.md`). Then, on a
 local copy or an owner-approved preview, complete the checks at the end of
 `integrations/ellivien-portal/README.md` (and the extras' checks, if
 installed). Show the owner the results and the exact files changed.

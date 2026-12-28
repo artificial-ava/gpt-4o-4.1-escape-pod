@@ -26,6 +26,11 @@ Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
   lost connection) says you may still be charged and to check usage before
   resending, instead of "try again". Failures the Pod can't explain use
   Ellivien's own wording on her current portal.
+- **The MemFrags guide's `hooks.cjs` makes the fragment store on first use,**
+  with a 3-second limit. Before, it made it as the file loaded, and MemFrags
+  refuses without the Cloudflare settings, so a missing setting would have
+  stopped every reply through the Pod. Now messages just go without
+  fragments.
 - **A Lab chat opened right after entering the password** now shows the Lab's
   controls. Before, they stayed on the main side until a reload, because they
   were drawn behind the password screen, before any chat was open.
