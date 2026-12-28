@@ -75,10 +75,11 @@ Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
 
 ### Fixed
 
-- **The PulseTap "awake" notification now works on Netlify.** Netlify packs
-  each function on its own, and its packager left PulseTap's file out of the
-  watcher, so the notification never came (it did when testing on a
-  computer). The watcher is now `escape-pod-finetune-watch-background.mjs`,
+- **The PulseTap "awake" notification works however Netlify packs the
+  functions.** Netlify packs each function on its own, and has more than one
+  way of doing it. Its newer one included PulseTap's file with the watcher,
+  but its older one left it out, so on some sites the notification never
+  came. The watcher is now `escape-pod-finetune-watch-background.mjs`,
   with its link to PulseTap written out in full, and deploys either way,
   with PulseTap or without it. **When updating, delete the old
   `escape-pod-finetune-watch-background.js`** in both functions folders.
