@@ -527,7 +527,8 @@ async function watchUntilReady({ probe, notify, wait, ...options } = {}) {
       const latest = await loadState(deps.now(), config, deps);
       const seen = latest.lastSeenAt && deps.now() - Number(latest.lastSeenAt) < SEEN_RECENTLY_MS;
       if (seen) return { result: 'ready', notified: false };
-      await notify(Math.floor(minutesLeft(latest, deps.now())));
+      // Free hosting (Developer) has no minutes to count down, so no number.
+      await notify(config.freeHosting ? null : Math.floor(minutesLeft(latest, deps.now())));
       return { result: 'ready', notified: true };
     }
     await pause(WATCH_INTERVAL_MS);

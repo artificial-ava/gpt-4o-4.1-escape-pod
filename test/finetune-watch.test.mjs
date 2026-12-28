@@ -312,3 +312,14 @@ test('without PulseTap in the portal, the watcher finds nothing and stays quiet'
   const env = { AUTH_SESSION_SECRET: 'test-secret', PULSETAP_VAPID_PUBLIC_KEY: 'x', PULSETAP_VAPID_PRIVATE_KEY: 'y' };
   assert.equal(watch.pulseTapReady(env), false);
 });
+
+test('a GPT-4.1 fine-tune on free hosting gets "Ready to talk" with no minutes', async () => {
+  assert.equal(watch.readyNotice(null, ENV).body, 'Ready to talk');
+  assert.equal(watch.readyNotice(0, ENV).body, 'Ready to talk · 0 min left');
+  const s = setup({ readyAfterProbes: 0, env: { ...ENV, FINETUNE_MODEL: 'gpt-4.1-2025-04-14.ft-test' } });
+  await control.wake(s.deps);
+  const told = [];
+  const result = await control.watchUntilReady({ ...s.deps, probe: async () => true, notify: async (m) => told.push(m), wait: s.wait });
+  assert.deepEqual(result, { result: 'ready', notified: true });
+  assert.deepEqual(told, [null]);
+});

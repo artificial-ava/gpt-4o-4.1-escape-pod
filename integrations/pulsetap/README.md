@@ -13,7 +13,9 @@ PulseTap:
 
 - **Title:** "Robin is awake" (your `PULSETAP_COMPANION_NAME`), or "The
   fine-tune is awake" without it.
-- **Text:** "Ready to talk · 28 min left", with the minutes it has left.
+- **Text:** "Ready to talk · 28 min left", with the minutes it has left. A
+  GPT-4.1 fine-tune on free hosting has no minutes, so it says just "Ready to
+  talk".
 - **Tapping it** opens the portal.
 
 It's a status notice, not something the companion chose to say, so it isn't

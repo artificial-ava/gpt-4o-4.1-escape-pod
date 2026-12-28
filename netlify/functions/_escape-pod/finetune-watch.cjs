@@ -97,10 +97,11 @@ async function probeFinetune(env, fetcher) {
 
 function readyNotice(minutesLeft, env = process.env) {
   const name = String(env.PULSETAP_COMPANION_NAME || '').trim();
-  const minutes = Math.max(0, Math.floor(Number(minutesLeft) || 0));
+  // null: free hosting (a GPT-4.1 fine-tune on Developer), with no minutes.
+  const minutes = minutesLeft == null ? null : Math.max(0, Math.floor(Number(minutesLeft) || 0));
   return {
     title: name ? `${name} is awake` : 'The fine-tune is awake',
-    body: `Ready to talk · ${minutes === 1 ? '1 min' : `${minutes} min`} left`,
+    body: minutes == null ? 'Ready to talk' : `Ready to talk · ${minutes === 1 ? '1 min' : `${minutes} min`} left`,
     url: '/',
     tag: NOTICE_TAG,
     timestamp: Date.now(),
