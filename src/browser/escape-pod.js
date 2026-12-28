@@ -2200,6 +2200,68 @@
     return Boolean((thread || currentThread() || {}).lab);
   }
 
+  // ── PulseTap and the Lab ────────────────────────────────────────────────
+  // A Lab chat has its own prompt and engine, so it isn't the real companion.
+  // PulseTap (Ellivien's notifications) remembers the chat you're in, so
+  // without this a Lab chat could shape a PulseTap, and a PulseTap could land
+  // in a Lab chat. PulseTap's own code isn't changed: the Pod steps in front
+  // of two of its steps, by the names PulseTap's guide gives them, and only
+  // for the Lab. If a portal names them differently, nothing changes.
+  function threadById(id) {
+    try {
+      // eslint-disable-next-line no-undef
+      if (id && typeof threads === 'object' && threads && threads[id]) return threads[id];
+    } catch {
+      // Not on the portal page (tests).
+    }
+    return null;
+  }
+
+  // The most recently used chat that isn't in the Lab.
+  function latestMainThreadId() {
+    try {
+      // eslint-disable-next-line no-undef
+      if (typeof threads !== 'object' || !threads) return null;
+      // eslint-disable-next-line no-undef
+      const main = Object.keys(threads).filter((id) => threads[id] && !threads[id].lab);
+      // eslint-disable-next-line no-undef
+      main.sort((a, b) => (threads[b].updated || 0) - (threads[a].updated || 0));
+      return main[0] || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function guardPulseTap() {
+    // 1. While you're in the Lab, PulseTap keeps the last real chat it saw.
+    const sync = root.queuePulseTapContextSync;
+    if (typeof sync === 'function' && !sync.escapePodLab) {
+      const guarded = function (...args) {
+        if (inLab()) return undefined;
+        return sync.apply(this, args);
+      };
+      guarded.escapePodLab = true;
+      root.queuePulseTapContextSync = guarded;
+    }
+    // 2. A PulseTap that would land in a Lab chat goes to the latest normal chat.
+    const add = root.addPulseTapMessageToCurrentThread;
+    if (typeof add === 'function' && !add.escapePodLab) {
+      const guarded = function (pulseTap, ...rest) {
+        if (pulseTap && typeof pulseTap === 'object') {
+          const target = threadById(pulseTap.threadId) || currentThread();
+          if (target && target.lab) {
+            const mainId = latestMainThreadId();
+            if (!mainId) throw new Error('Open a normal chat (not the Lab) to add this PulseTap.');
+            pulseTap = { ...pulseTap, threadId: mainId };
+          }
+        }
+        return add.call(this, pulseTap, ...rest);
+      };
+      guarded.escapePodLab = true;
+      root.addPulseTapMessageToCurrentThread = guarded;
+    }
+  }
+
   // The thread list shows the main chats or the Lab's, never both.
   function showsThread(thread) {
     return Boolean(thread && thread.lab) === inLab();
@@ -3082,6 +3144,7 @@
   }
 
   function afterRender() {
+    guardPulseTap();
     settleSide();
     // The page drew a chat from the other side than the controls show: for
     // example a Lab chat opened just after the password was entered (the
@@ -4030,6 +4093,8 @@
       if (doc.visibilityState === 'visible') refreshEngine();
     });
   }
+
+  guardPulseTap();
 
   root.EscapePod = Object.freeze({
     VERSION,

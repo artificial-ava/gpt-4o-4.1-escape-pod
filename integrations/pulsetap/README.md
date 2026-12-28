@@ -30,14 +30,23 @@ PulseTap.
 
 ## Lab chats and PulseTap
 
-PulseTap keeps the last few messages of whatever chat is open, so it has
-something to base its next message on. If you've just been testing in the
-Lab, that's the Lab chat, and a later PulseTap could mention your test. It
-stops as soon as you use a normal chat again. The same goes for where a
-PulseTap lands: opening one from a notification goes to the chat PulseTap
-last saw, and adding one from the inbox puts it in the chat that's open, so
-either can be a Lab chat. The Pod doesn't change this,
-because it would mean changing PulseTap's own code in the page.
+A Lab chat has its own prompt and engine, so it isn't really your companion.
+PulseTap remembers the chat you're in, so the Pod keeps the Lab out of it:
+
+- **While you're in the Lab, PulseTap keeps the last real chat it saw.** Its
+  next message is based on that chat, never on a Lab test.
+- **A PulseTap never lands in a Lab chat.** If one would, it goes to your most
+  recently used normal chat instead. With no normal chat at all, it isn't
+  added: open a normal chat, then add it from PulseTap's inbox.
+
+PulseTap's own code isn't changed: the Pod steps in front of two of its
+steps in the page (`queuePulseTapContextSync` and
+`addPulseTapMessageToCurrentThread`, as PulseTap's guide names them), and
+only in the Lab. If an install names them differently, nothing changes.
+
+One side effect: chatting in the Lab doesn't count as chatting for PulseTap,
+so it may reach out while you're testing, as it might while you're away. Its
+message still goes to a normal chat.
 
 ## It turns on by itself
 

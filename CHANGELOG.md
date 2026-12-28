@@ -75,6 +75,11 @@ Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
 
 ### Fixed
 
+- **The Lab stays out of PulseTap.** A Lab chat isn't the real companion, so
+  while you're in the Lab, PulseTap keeps the last real chat as its context,
+  and a PulseTap that would land in a Lab chat goes to your latest normal
+  chat. PulseTap's own code isn't changed. See
+  `integrations/pulsetap/README.md`.
 - **A GPT-4.1 fine-tune on free hosting has no Sleep button.** Keeping it
   awake costs nothing, so once woken it simply stays awake. Its "awake"
   notification says "Ready to talk", without the minutes that free hosting
