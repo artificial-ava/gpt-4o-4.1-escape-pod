@@ -241,9 +241,14 @@ Developer has two catches:
 
 So with Developer, the Pod works differently:
 
-- **No minutes, and no sleeping when quiet.** Tap **Wake** once, and it stays
-  awake until you tap **Sleep**. The pill says "The fine-tune is awake · free
-  hosting".
+- **No minutes, and no sleeping.** Tap **Wake** once, and it stays awake.
+  The pill says "The fine-tune is awake · free hosting", with no Sleep
+  button, because keeping it awake costs nothing. To switch it off for good,
+  remove the `FINETUNE_…` settings in Netlify: the Pod stops looking after
+  it, and Azure removes the deployment by itself within a day (or delete it
+  in [ai.azure.com](https://ai.azure.com) once the settings are gone).
+  Deleting it while the settings are still there doesn't work, because the
+  Pod rebuilds it.
 - **It refreshes during a quiet spell.** Once the deployment is 20 hours old
   and nobody has chatted for 30 minutes, the Pod rebuilds it, so the 24 hours
   start again while you're not using it. The pill says it's refreshing.

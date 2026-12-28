@@ -75,6 +75,10 @@ Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
 
 ### Fixed
 
+- **A GPT-4.1 fine-tune on free hosting has no Sleep button.** Keeping it
+  awake costs nothing, so once woken it simply stays awake. Its "awake"
+  notification says "Ready to talk", without the minutes that free hosting
+  doesn't have.
 - **The PulseTap "awake" notification works however Netlify packs the
   functions.** Netlify packs each function on its own, and has more than one
   way of doing it. Its newer one included PulseTap's file with the watcher,

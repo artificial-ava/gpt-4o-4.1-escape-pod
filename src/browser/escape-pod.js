@@ -3479,7 +3479,8 @@
       if (status.state === 'waking') {
         return { hidden: false, text: t(status.refreshing ? 'pillRefreshing' : 'pillWakingText'), button: null, busy, problem };
       }
-      return { hidden: false, text: t('pillAwakeFree'), button: { action: 'sleep', label: busy ? t('pillSleeping') : t('pillSleep') }, busy, problem };
+      // No Sleep button: hosting costs nothing, so it simply stays awake.
+      return { hidden: false, text: t('pillAwakeFree'), button: null, busy, problem };
     }
     if (status.state === 'asleep') {
       return status.canWake
