@@ -32,6 +32,16 @@ messages share (such as `sendPortalTurn()`), and Edits 1 and 2 have versions
 for the wirings tested (below). The install script
 (`scripts/apply-index-edits.mjs`) picks the version that matches your page.
 
+**One thing to check in Voice Mode's own files.** Voice Mode keeps a backup
+of each recording until a reply comes back, and a cancelled turn should keep
+it (in Voice settings → Recovery). With the Pod, closing voice mode stops the
+reply, and a cancelled spoken turn returns an empty reply. If the Voice Mode
+glue (usually `voice-mode/portal-voice.js`) deletes the backup whenever voice
+mode closed after a turn, it would delete the recording of an unanswered one.
+The install script checks for this and shows the line to change: it should
+also check that a reply came back, for example
+`if (signal.aborted && reply && recordingId) …`.
+
 The Pod adds the read-aloud button only if Voice Mode's
 `addVoiceModeReadAloud` is on the page, and stops a reply only if Voice Mode
 sends a cancel signal. Without Voice Mode, neither happens.

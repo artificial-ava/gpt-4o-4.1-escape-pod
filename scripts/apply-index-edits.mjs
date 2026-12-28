@@ -15,7 +15,8 @@
 // Voice Mode still has the plain reply code inside its own), the longer, more
 // specific one is used; two different versions matching is still refused.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const EDITS_FILE = new URL('../integrations/ellivien-portal/index-html-edits.txt', import.meta.url);
@@ -113,6 +114,32 @@ export function applyEdits(html, edits = readEdits(), { skip = [] } = {}) {
   return { html: out, changed: applied.length > 0, problems, applied, already };
 }
 
+// Voice Mode keeps a backup of each recording until a reply comes back, and a
+// cancelled turn should keep it. With the Pod, closing voice mode stops the
+// reply, and a cancelled spoken turn returns an empty reply. Voice Mode glue
+// that deletes the backup whenever voice mode closed after a turn would then
+// delete the recording of a turn that got no answer.
+// `glue` is the page's voice-mode/portal-voice.js (null if it wasn't found).
+// Returns what to tell the person, or '' when there's nothing to say.
+export function voiceBackupNote(html, glue) {
+  if (!/EllivienPortalVoiceHost|portal-voice\.js/.test(html)) return '';
+  if (glue === null) {
+    return (
+      'This page has Voice Mode. Check that a cancelled spoken turn keeps its recording backup:\n' +
+      'see "Keep the recording of a cancelled turn" in integrations/voice-mode/README.md.'
+    );
+  }
+  const line = glue.split('\n').find((text) => /completeRecovery\(/.test(text) && /signal\.aborted/.test(text));
+  if (!line || /\breply\b/.test(line)) return '';
+  return (
+    'voice-mode/portal-voice.js deletes a turn\'s recording backup when voice mode closes, even if no reply\n' +
+    'came back. With the Pod, closing voice mode stops the reply, so that would delete the recording of an\n' +
+    'unanswered turn. Change this line so it checks the reply too (add "reply &&"):\n' +
+    `  ${line.trim()}\n` +
+    'See "Keep the recording of a cancelled turn" in integrations/voice-mode/README.md.'
+  );
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const args = process.argv.slice(2);
   const skipArg = args.find((arg) => arg.startsWith('--skip='));
@@ -137,10 +164,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.exit(1);
   }
   const left = skip.length ? ` Left for you: Edit${skip.length > 1 ? 's' : ''} ${skip.join(' and ')}.` : '';
+  // The Voice Mode glue sits in voice-mode/ next to the page, or one folder up
+  // (the Password + KV page shares the basic page's copy in some portals).
+  const gluePath = [join(dirname(file), 'voice-mode/portal-voice.js'), join(dirname(file), '../voice-mode/portal-voice.js')].find((path) => existsSync(path));
+  const voiceNote = voiceBackupNote(page, gluePath ? readFileSync(gluePath, 'utf8') : null);
   if (result.changed) writeFileSync(file, result.html);
   console.log(
     result.changed
       ? `Applied ${result.applied.length} Escape Pod edit${result.applied.length === 1 ? '' : 's'} to ${file}${result.already.length ? ` (${result.already.length} were already there)` : ''}.${left}`
       : `${file} already has all the Escape Pod edits.${left}`
   );
+  if (voiceNote) console.log(`\n${voiceNote}`);
 }

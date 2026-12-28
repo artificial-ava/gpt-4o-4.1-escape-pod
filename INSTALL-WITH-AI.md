@@ -79,7 +79,9 @@ Optional:
   `integrations/voice-mode/README.md`. Voice Mode is wired differently in
   each portal: if the script stops at Edit 1 or 2, make those two by hand as
   that page describes, run the script with `--skip=1,2` for the rest, and
-  tell the owner which you did by hand.
+  tell the owner which you did by hand. If the script says Voice Mode's glue
+  would delete a cancelled turn's recording, make the one-line change it
+  shows.
 - **Azure:** walk the owner through `docs/azure.md`, after steps 1 to 6 of
   Ellivien's Azure guide. Don't follow that guide's Part Two: the Pod
   replaces it.

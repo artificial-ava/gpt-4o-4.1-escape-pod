@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { applyEdits, readEdits } from '../scripts/apply-index-edits.mjs';
+import { applyEdits, readEdits, voiceBackupNote } from '../scripts/apply-index-edits.mjs';
 
 const fixture = (name) => readFileSync(new URL(`./fixtures/ellivien/${name}`, import.meta.url), 'utf8');
 const PAGES = [
@@ -207,4 +207,27 @@ test('a page wired another way: the other seven edits can be made with --skip, l
   assert.equal(rest.applied.length, 7);
   assert.ok(!rest.applied.some((name) => /^Edit [12] /.test(name)));
   assert.equal(applyEdits(rest.html, edits, { skip: [1, 2] }).changed, false);
+});
+
+test('the install script checks that a cancelled spoken turn keeps its recording backup', () => {
+  const voicePage = '<script type="module" src="./voice-mode/portal-voice.js"></script>';
+  const glue = (condition) => `const completed = portal.sendTurn(turn.text, { signal }).then(async (reply) => {
+          if (${condition}) await dictation.completeRecovery(recordingId).catch(() => {});
+          return { id: 'reply-' + turn.id, text: reply };
+        });`;
+  // Glue that deletes the backup whenever voice mode closed after a turn.
+  const note = voiceBackupNote(voicePage, glue('signal.aborted && recordingId'));
+  assert.match(note, /deletes a turn's recording backup/);
+  assert.match(note, /if \(signal\.aborted && recordingId\) await dictation\.completeRecovery/);
+  // Glue that checks a reply came back: nothing to say.
+  assert.equal(voiceBackupNote(voicePage, glue('signal.aborted && reply && recordingId')), '');
+  // Glue that doesn't delete it when voice mode closes: nothing to say.
+  assert.equal(voiceBackupNote(voicePage, 'const x = 1;'), '');
+  // The glue file wasn't found: a reminder to check.
+  assert.match(voiceBackupNote(voicePage, null), /Check that a cancelled spoken turn keeps its recording backup/);
+  // No Voice Mode on the page: nothing to say.
+  assert.equal(voiceBackupNote('<html></html>', null), '');
+  // The wiring tested, as its glue first was.
+  const hostPage = fixture('voice-mode-current-password-kv.js.txt');
+  assert.match(voiceBackupNote(hostPage, glue('signal.aborted && recordingId')), /add "reply &&"/);
 });

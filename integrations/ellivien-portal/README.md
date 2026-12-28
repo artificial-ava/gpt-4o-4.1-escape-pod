@@ -60,7 +60,10 @@ version of Edits 1 and 2 too ("current portal"), and so does the current
 portal with Voice Mode wired in as tested ("current portal with Voice
 Mode"). The script picks the one that matches. Voice Mode is wired
 differently in each portal: if the script stops at Edit 1 or 2 on a page
-with Voice Mode, see [`../voice-mode/README.md`](../voice-mode/README.md). To apply them all at once, on both pages (run from the Pod's
+with Voice Mode, see [`../voice-mode/README.md`](../voice-mode/README.md).
+With Voice Mode, the script also checks that a cancelled spoken turn keeps
+its recording backup, and shows the line to change in Voice Mode's own files
+if it doesn't. To apply them all at once, on both pages (run from the Pod's
 folder):
 
 ```bash

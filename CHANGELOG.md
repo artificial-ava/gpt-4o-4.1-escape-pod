@@ -35,6 +35,10 @@ Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
   install script has `--skip=1,2` for the other seven (and says so when it
   finds Voice Mode it doesn't know). When two versions of an edit match and
   one contains the other, the script now uses the more specific one.
+- **A cancelled spoken turn keeps its recording.** With the Pod, closing voice
+  mode stops the reply. The install script now checks Voice Mode's glue and
+  shows the one-line change if it would delete the recording backup of a
+  turn that got no answer.
 - **The MemFrags guide's `hooks.cjs` makes the fragment store on first use,**
   with a 3-second limit. Before, it made it as the file loaded, and MemFrags
   refuses without the Cloudflare settings, so a missing setting would have
