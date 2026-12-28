@@ -73,6 +73,16 @@ Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
 - The tests now include her `sendMessage()` and `openai-model-config.js`
   from her current release, v0.1.5 (commit `bf323af`), alongside the earlier ones.
 
+### Fixed
+
+- **The PulseTap "awake" notification now works on Netlify.** Netlify packs
+  each function on its own, and its packager left PulseTap's file out of the
+  watcher, so the notification never came (it did when testing on a
+  computer). The watcher is now `escape-pod-finetune-watch-background.mjs`,
+  with its link to PulseTap written out in full, and deploys either way,
+  with PulseTap or without it. **When updating, delete the old
+  `escape-pod-finetune-watch-background.js`** in both functions folders.
+
 ## 1.0.0 (15 December 2026)
 
 The first release.

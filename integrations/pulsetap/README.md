@@ -54,11 +54,17 @@ waking works as usual.
 
 ## How it works
 
-`escape-pod-finetune-watch-background.js` is a Netlify background function
+`escape-pod-finetune-watch-background.mjs` is a Netlify background function
 (it can run for up to 15 minutes). After a wake starts, the Pod calls it with
 a two-minute pass signed by the portal's own sign-in secret. It then sends the
 fine-tune a one-word test message every 15 seconds, for up to 12 minutes,
-until it answers. A test message sent before the fine-tune exists gets a "not
+until it answers.
+
+If the portal was open and on screen on any device in the last 45 seconds,
+there's no notification: you can already see the pill turn to awake. That's
+why the check below says to close the portal first.
+
+A test message sent before the fine-tune exists gets a "not
 found" reply from Azure; one sent after it's ready is billed like any other
 one-word message.
 

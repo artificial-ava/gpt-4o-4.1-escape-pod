@@ -25,7 +25,9 @@ to its own `openai-proxy.js` and `openai-model-config.js`:
 - `escape-pod-stream.mjs`, `escape-pod-engine.mjs`,
   `escape-pod-finetune.mjs`, `escape-pod-finetune-scheduled.mjs`,
   `escape-pod-local-check.mjs`, `escape-pod-local-warmup.mjs`; and
-- `escape-pod-finetune-watch-background.js`.
+- `escape-pod-finetune-watch-background.mjs`. (Before Pod 1.1.0 this was
+  `escape-pod-finetune-watch-background.js`: when updating, delete that old
+  file, or Netlify finds two functions with the same name.)
 
 Do the same in `Password + KV Sync - Activate Later/netlify/functions/`, which
 has its own copy of the portal's functions.

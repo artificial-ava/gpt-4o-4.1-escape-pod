@@ -267,7 +267,7 @@ async function loadFunction(name) {
   let fn = null;
   if (existsSync(join(dir, `${name}.mjs`))) {
     const mod = await import(pathToFileURL(join(dir, `${name}.mjs`)).href);
-    fn = { v2: mod.default };
+    fn = mod.default ? { v2: mod.default } : { v1: mod.handler };
   } else if (existsSync(join(dir, `${name}.js`))) {
     fn = { v1: require(join(dir, `${name}.js`)).handler };
   }

@@ -16,7 +16,7 @@
  * Its title uses PulseTap's own PULSETAP_COMPANION_NAME.
  *
  * After a wake, escape-pod-finetune.mjs starts the background function
- * escape-pod-finetune-watch-background.js with a short-lived pass signed by
+ * escape-pod-finetune-watch-background.mjs with a short-lived pass signed by
  * the portal's sign-in secret. The watcher sends the fine-tune a one-token
  * test message every 15 seconds for up to 12 minutes. Once it answers, the
  * notice goes to every subscribed device, unless the portal was open and
@@ -26,8 +26,6 @@
  * else changes.
  */
 
-const fs = require('node:fs');
-const path = require('node:path');
 const engines = require('./engines.cjs');
 const control = require('./finetune-control.cjs');
 const { createPass, verifyPass, passwordProtected } = require('./auth.cjs');
@@ -36,14 +34,19 @@ const PASS_SCOPE = 'escape-pod-finetune-watch';
 const PASS_HEADER = 'x-escape-pod-pass';
 const PASS_TTL_MS = 2 * 60 * 1000;
 const WATCH_FUNCTION = '/.netlify/functions/escape-pod-finetune-watch-background';
-const PULSETAP_FILE = path.join(__dirname, '..', 'pulsetap-common.cjs');
 const NOTICE_TAG = 'escape-pod-finetune-ready';
 
-// PulseTap's shared file, if PulseTap is installed in this portal.
+// PulseTap's shared file, if PulseTap is installed in this portal. The path
+// is written out in full so that Netlify's packager sees it and includes the
+// file (and web-push) with the watcher. A portal without PulseTap gets null.
 function loadPulseTap(options = {}) {
   if (options.pulsetap) return options.pulsetap;
-  if (!fs.existsSync(PULSETAP_FILE)) return null;
-  return require(PULSETAP_FILE);
+  try {
+    return require('../pulsetap-common.cjs');
+  } catch (error) {
+    if (error && error.code === 'MODULE_NOT_FOUND' && String(error.message).includes('pulsetap-common')) return null;
+    throw error;
+  }
 }
 
 // PulseTap is installed, has its keys, and the portal has a password (the
