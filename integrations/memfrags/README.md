@@ -31,7 +31,13 @@ proxy already uses. Nothing about MemFrags changes.
 
 Replace the contents of `netlify/functions/_escape-pod/hooks.cjs` with this,
 changing the two `require` paths to wherever your portal keeps the MemFrags
-files your `openai-proxy` already uses:
+files your `openai-proxy` already uses. The paths start from the Pod's
+`_escape-pod/` folder, and MemFrags has no fixed install location (its own
+repository keeps these files in `src/`). For example, if they're in
+`netlify/functions/_memfrags/src/`, the paths are
+`'../_memfrags/src/memory-fragment-utils.cjs'` and
+`'../_memfrags/src/use-ellivien-cloudflare-kv-store.cjs'`. The example
+below assumes they sit right in `netlify/functions/`:
 
 ```js
 'use strict';
