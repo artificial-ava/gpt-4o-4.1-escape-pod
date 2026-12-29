@@ -25,7 +25,8 @@ The installer must:
 - reuse the existing Netlify site, sign-in, Worker, KV namespace and sync
   token, creating no new Worker, namespace, database, password or account;
 - apply all nine `index.html` edits with every "find" matching (on a portal
-  with Voice Mode, Edits 1 and 2 use their "with Voice Mode" version), and
+  with Voice Mode, Edits 1 and 2 use their "with Voice Mode" version; on
+  Ellivien's current portal, their "current portal" version), and
   merge the Worker route without replacing the Worker;
 - leave the model, prompt, chats, hosting and unrelated behaviour unchanged;
 - keep keys in Netlify's settings, never in source; and
@@ -74,8 +75,15 @@ On the test site:
 15. **With Voice Mode installed:** a spoken turn is answered by the chosen
     engine (try one other than OpenAI), the reply has its read-aloud button,
     closing voice mode mid-reply stops it with no half reply left, and a
-    signed-out voice turn shows the password screen. On a portal without
-    Voice Mode, typed messages work exactly as before.
+    signed-out voice turn says to reload and sign in again, as a typed message
+    does (or shows the password screen, if the wiring has one). On a portal
+    without Voice Mode, typed messages work exactly as before.
+16. **Flex (Ellivien's current portal, `gpt-5.6-sol`):** with
+    **Use Flex processing** ticked, OpenAI replies (All at once and As it's
+    written) show as Flex on OpenAI's usage page; unticked, as Standard.
+    When Flex is busy, her "Flex is busy" box appears, nothing retries by
+    itself, and Standard once applies to that message only. Azure, the
+    fine-tune and the local model answer as before.
 
 ## Failure rule
 

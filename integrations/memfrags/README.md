@@ -31,7 +31,13 @@ proxy already uses. Nothing about MemFrags changes.
 
 Replace the contents of `netlify/functions/_escape-pod/hooks.cjs` with this,
 changing the two `require` paths to wherever your portal keeps the MemFrags
-files your `openai-proxy` already uses:
+files your `openai-proxy` already uses. The paths start from the Pod's
+`_escape-pod/` folder, and MemFrags has no fixed install location (its own
+repository keeps these files in `src/`). For example, if they're in
+`netlify/functions/_memfrags/src/`, the paths are
+`'../_memfrags/src/memory-fragment-utils.cjs'` and
+`'../_memfrags/src/use-ellivien-cloudflare-kv-store.cjs'`. The example
+below assumes they sit right in `netlify/functions/`:
 
 ```js
 'use strict';
@@ -43,14 +49,31 @@ const { withMemFrags } = require('./memfrags.cjs');
 const memfrags = require('../memory-fragment-utils.cjs');
 const { createEllivienCloudflareKvMemoryStore } = require('../use-ellivien-cloudflare-kv-store.cjs');
 
+// The longest wait for the fragment store, so a slow store can't hold up a
+// reply for long.
+const LOAD_TIMEOUT_MS = 3000;
+let store = null;
+
 // The same store your proxy loads fragments from (your existing Cloudflare
-// Worker and sync token; no new settings).
-const store = createEllivienCloudflareKvMemoryStore();
+// Worker and sync token; no new settings). It's made on first use, not when
+// this file loads: MemFrags won't make it without those two settings, and a
+// file that fails to load would stop every reply, not just the fragments.
+function fragmentStore() {
+  if (store) return store;
+  if (!process.env.CLOUDFLARE_SYNC_WORKER_URL || !String(process.env.CLOUDFLARE_SYNC_TOKEN || '').trim()) return null;
+  store = createEllivienCloudflareKvMemoryStore({
+    fetchImpl: (url, options) => fetch(url, { ...options, signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) }),
+    onLoadError: () => console.warn('[escape-pod] memory fragments could not be loaded; using the last copy')
+  });
+  return store;
+}
 
 async function prepareMessages(messages, { engine, memfragsOff } = {}) {
   // The Lab's MemFrags switch is off for this reply: leave fragments out.
   if (memfragsOff) return messages;
-  const fragments = await store.load();
+  const memoryStore = fragmentStore();
+  if (!memoryStore) return messages; // the Cloudflare settings aren't there
+  const fragments = await memoryStore.load();
   return withMemFrags(messages, { engine, fragments, memfrags });
 }
 
@@ -59,9 +82,10 @@ async function prepareMessages(messages, { engine, memfragsOff } = {}) {
 module.exports = { prepareMessages, memfrags: true };
 ```
 
-If the store can't be reached for a moment, MemFrags' own store hands back
-its last copy (or none), and if anything here fails, the message is still
-sent without fragments. A memory store being briefly unreachable never stops
+If the store can't be reached for a moment (or takes over 3 seconds),
+MemFrags' own store hands back its last copy (or none). If the Cloudflare
+settings are missing, messages go without fragments. And if anything here
+fails, the message is still sent without fragments. A memory store being briefly unreachable never stops
 a conversation.
 
 If your `hooks.cjs` already does something else (for another add-on), keep

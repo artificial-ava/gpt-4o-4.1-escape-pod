@@ -83,8 +83,10 @@ endorsed by OpenAI or Microsoft.
 
 The Pod is built for the
 [Ellivien OpenAI Companion Portal](https://github.com/ellivien/ellivien-openai-portal)
-and was tested against its latest release, **v0.1.3** (commit `f850e82`), in both the
-basic `index.html` and the **Password + KV Sync** version.
+and was tested against its releases **v0.1.3** (commit `f850e82`) and her
+**current release, v0.1.5** (commit `bf323af`), in both the basic
+`index.html` and the **Password + KV Sync** version. The install script
+recognises which one your page is.
 
 | | Basic version | Password + KV Sync version |
 | --- | --- | --- |
@@ -93,21 +95,23 @@ basic `index.html` and the **Password + KV Sync** version.
 | The fine-tune's Wake / Sleep switch | — | ✓ |
 | The Lab, with its own engine choice | Lab uses the portal's engine | ✓ |
 
-**Using the Password + KV Sync version from before v0.1.3?** Update it to
-[v0.1.3](https://github.com/ellivien/ellivien-openai-portal/releases/tag/v0.1.3)
-first. It fixes a bug where a brand-new device made a blank chat before
-trying to restore your chats from the cloud, so they never came back by
-themselves.
+**Using an older version of the portal?** Update it to Ellivien's
+[current release](https://github.com/ellivien/ellivien-openai-portal/releases/latest)
+first (her README's "Updating a matching starter" says how), then install
+the Pod. If the Pod is already in, put it back after updating: copy
+`escape-pod.js` again and run the install script on both new `index.html`
+pages. The Pod's server files don't change.
 
-**With Ellivien Voice Mode:** tested with
-[Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode) at
-commit `849694d`, installed the usual way (with `sendPortalTurn()`). Spoken
-turns go through the Pod's engine like typed ones, replies keep their
-read-aloud button, and closing voice mode stops a reply that's still being
-written. Without Voice Mode, nothing changes.
+**If your portal's OpenAI engine stays on GPT-5.6 Sol** (with the fine-tune
+or a local model for GPT-4o or GPT-4.1), Ellivien's own "Use Flex
+processing" keeps working through the Pod, as it does in her portal. GPT-4o
+and GPT-4.1 don't offer Flex, so it never applies to them.
 
 It reuses the portal's existing Netlify site, sign-in, Cloudflare Worker and
 sync token. It adds no database, account, Worker or password of its own.
+
+Ellivien's add-ons (MemFrags, Voice Mode, PulseTap) are covered under
+[Optional extras](#optional-extras).
 
 ## I am not technical. Can I still use this?
 
@@ -130,31 +134,34 @@ ZIP.
 
 ## Optional extras
 
-- **[Ellivien PulseTap](https://github.com/ellivien/pulsetap):** if your portal
-  has it, the Pod sends a "your companion is awake" notification when the
-  fine-tune finishes waking. It turns on by itself. See
-  [`integrations/pulsetap/README.md`](integrations/pulsetap/README.md).
-  It uses a Netlify background function, which Netlify's current plans
-  include; on an older plan without them, there's simply no notification.
-  PulseTap's own proactive messages don't go through the Pod: they always
-  use PulseTap's own OpenAI model (`PULSETAP_MODEL`), whatever engine the
-  companion is on. If that model is GPT-4o or GPT-4.1, change it before
-  OpenAI retires them on 14 January 2027.
-- **[Ellivien MemFrags](https://github.com/ellivien/ellivien-memfrags):** if
-  your portal has it, connect it so replies through the Pod get your memory
-  fragments too, laid out the fast way for a local model, with a MemFrags
-  switch in the Lab. See
+- **[Ellivien MemFrags](https://github.com/ellivien/ellivien-memfrags):**
+  connect it so your memory fragments reach every engine, laid out the fast
+  way for a local model, with a MemFrags switch in the Lab. See
   [`integrations/memfrags/README.md`](integrations/memfrags/README.md).
 - **[Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode):**
-  if your portal has it, there's nothing extra to install. The Pod's install
-  edits have a "with Voice Mode" version, and the install script picks the
-  one that fits. See
+  nothing extra to install; the install script picks the "with Voice Mode"
+  edits. Spoken turns go through the Pod's engine like typed ones, and voice
+  mode waits for the whole reply before speaking, even with **As it's
+  written**. See
   [`integrations/voice-mode/README.md`](integrations/voice-mode/README.md).
-  Voice mode waits for the whole reply before speaking, even with **As it's
-  written**.
+  Tested with Voice Mode at commit `618e45c` on the current portal and
+  `849694d` on an older one.
+- **[Ellivien PulseTap](https://github.com/ellivien/ellivien-pulsetap):**
+  nothing extra to install. The Pod sends a "your companion is awake"
+  notification when the fine-tune finishes waking (on Netlify plans with
+  background functions, which the current ones all have), and keeps Lab
+  chats out of PulseTap. One function name matters when installing
+  PulseTap; see
+  [`integrations/pulsetap/README.md`](integrations/pulsetap/README.md).
+  PulseTap's own messages always use its own model (`PULSETAP_MODEL`): if
+  that's GPT-4o or GPT-4.1, change it before OpenAI retires them on
+  14 January 2027.
+  Tested with PulseTap at commit `1439a29` on the current portal.
 - **Ellivien Three-Tier Context** isn't connected to the Pod's engines yet.
   If you use it, keep it on OpenAI with "All at once", where it works as
   before.
+- **Ellivien Temporary Image Uploads, Vector Memory and Live Context:**
+  support for these newer add-ons is coming soon.
 
 ## Setting up the engines
 
@@ -195,7 +202,7 @@ Three settings decide how long the fine-tune can be awake:
 | --- | --- | --- |
 | `FINETUNE_DAILY_MINUTES` | Minutes added each day | 30 |
 | `FINETUNE_MAX_MINUTES` | The most minutes that can be saved up; unused minutes roll over until they reach this | 60 |
-| `FINETUNE_IDLE_MINUTES` | Quiet minutes before it goes to sleep by itself | 10 |
+| `FINETUNE_IDLE_MINUTES` | Quiet minutes before it goes to sleep by itself, counted from when it's awake | 10 |
 
 For example, with the defaults: use 10 minutes today, and tomorrow you have
 50 (20 left over, plus 30). Use none for two days and it stops at 60. For no
@@ -240,7 +247,7 @@ looking at it in a real browser.
 
 ## Project status
 
-Version 1.0.0, released 15 December 2026. See [`CHANGELOG.md`](CHANGELOG.md) and
+Version 1.1.0, released 28 December 2026. See [`CHANGELOG.md`](CHANGELOG.md) and
 [`RELEASE-ACCEPTANCE.md`](RELEASE-ACCEPTANCE.md).
 
 ## Authorship and licence

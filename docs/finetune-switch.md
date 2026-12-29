@@ -203,7 +203,8 @@ Then redeploy your portal so it picks them up.
    speed-test export, records the model name Azure itself reported, which
    starts with your fine-tune's name.
 5. **GPT-4o:** tap **Sleep** when you're done, or let it sleep by itself
-   after the quiet minutes (10 by default). The automatic sleep runs only on
+   after the quiet minutes (10 by default, counted from when it's awake, so
+   a slow wake isn't cut short). The automatic sleep runs only on
    your published site, so on a preview deploy, tap Sleep yourself.
    Afterwards, check in [ai.azure.com](https://ai.azure.com) that the
    fine-tune's project lists no deployments. That confirms it's asleep and
@@ -241,9 +242,14 @@ Developer has two catches:
 
 So with Developer, the Pod works differently:
 
-- **No minutes, and no sleeping when quiet.** Tap **Wake** once, and it stays
-  awake until you tap **Sleep**. The pill says "The fine-tune is awake · free
-  hosting".
+- **No minutes, and no sleeping.** Tap **Wake** once, and it stays awake.
+  The pill says "The fine-tune is awake · free hosting", with no Sleep
+  button, because keeping it awake costs nothing. To switch it off for good,
+  remove the `FINETUNE_…` settings in Netlify: the Pod stops looking after
+  it, and Azure removes the deployment by itself within a day (or delete it
+  in [ai.azure.com](https://ai.azure.com) once the settings are gone).
+  Deleting it while the settings are still there doesn't work, because the
+  Pod rebuilds it.
 - **It refreshes during a quiet spell.** Once the deployment is 20 hours old
   and nobody has chatted for 30 minutes, the Pod rebuilds it, so the 24 hours
   start again while you're not using it. The pill says it's refreshing.

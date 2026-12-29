@@ -12,7 +12,12 @@
 //   DEMO_MEMFRAGS=1 connects MemFrags with a made-up fragment, "Robin")
 //
 // Password for the Password + KV version: demo
-// Test words in a message: "busy" (the engine says it's busy), "cut" (the
+// Point it at a portal folder as it would be deployed, without the Pod (for
+// the Password + KV version, its "Password + KV Sync - Activate Later"
+// folder). It copies the folder and installs this Pod into the copy, so the
+// folder itself is never changed.
+// Test words in a message: "busy" (the engine says it's busy), "flexbusy"
+// (Flex is busy, for a message sent as Flex), "cut" (the
 // reply breaks off partway).
 // GET /demo/local-requests lists what the fake local model was sent.
 // GET /demo/finetune-low leaves the awake fine-tune with 4 minutes.
@@ -75,8 +80,10 @@ if (PASSWORD_KV) {
     .split('--- merge to here ---')[0];
   const worker = readFileSync(join(portal, 'cloudflare-worker.js'), 'utf8');
   const anchor = "    try {\n      if (url.pathname === '/api/thread-index') {";
-  if (!worker.includes(anchor)) throw new Error("Couldn't find where to merge the Worker route");
-  const merged = worker.replace(anchor, `    try {\n${route}\n      if (url.pathname === '/api/thread-index') {`);
+  // A Worker that already has the route (the Pod installed) is used as it is.
+  const hasRoute = worker.includes('escapePodMatch');
+  if (!hasRoute && !worker.includes(anchor)) throw new Error("Couldn't find where to merge the Worker route");
+  const merged = hasRoute ? worker : worker.replace(anchor, `    try {\n${route}\n      if (url.pathname === '/api/thread-index') {`);
   const file = join(portal, 'cloudflare-worker.merged.mjs');
   writeFileSync(file, merged);
   workerModule = (await import(pathToFileURL(file).href)).default;
@@ -128,7 +135,7 @@ let localOnline = true;
 let deployment = null; // { createdAt } while the fine-tune deployment exists
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const json = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 const lastUser = (messages = []) => String([...messages].reverse().find((m) => m.role === 'user')?.content || '');
 const lastUserFromInput = (input = []) => {
   const item = [...input].reverse().find((m) => m.role === 'user');
@@ -186,7 +193,10 @@ async function fakeOutside(url, init = {}) {
   }
   if (u.hostname === 'api.openai.com') {
     const said = lastUserFromInput(body.input);
-    if (/busy/i.test(said)) return json(429, { error: { code: 'rate_limit_exceeded', message: 'Rate limit reached.' } });
+    if (/\bflexbusy\b/i.test(said) && body.service_tier === 'flex') {
+      return json(429, { error: { code: 'flex_unavailable', message: 'Flex processing is unavailable right now.' } }, { 'retry-after': '3' });
+    }
+    if (/\bbusy\b/i.test(said)) return json(429, { error: { code: 'rate_limit_exceeded', message: 'Rate limit reached.' } });
     if (!body.stream) {
       return json(200, { output: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: REPLIES.openaiProxy }] }] });
     }
@@ -196,7 +206,10 @@ async function fakeOutside(url, init = {}) {
   }
   if (u.hostname === 'azure-main.demo') {
     const said = lastUser(body.messages);
-    if (/busy/i.test(said)) return json(429, { error: { code: '429', message: 'Requests to the deployment have exceeded the rate limit.' } });
+    if (/\bflexbusy\b/i.test(said) && body.service_tier === 'flex') {
+      return json(429, { error: { code: '429', message: 'Resource unavailable or rate limited.' } }, { 'retry-after': '3' });
+    }
+    if (/\bbusy\b/i.test(said)) return json(429, { error: { code: '429', message: 'Requests to the deployment have exceeded the rate limit.' } });
     return chatAnswer(REPLIES.azure, /\bcut\b/i.test(said));
   }
   if (u.hostname === 'azure-finetune.demo') {
@@ -254,7 +267,7 @@ async function loadFunction(name) {
   let fn = null;
   if (existsSync(join(dir, `${name}.mjs`))) {
     const mod = await import(pathToFileURL(join(dir, `${name}.mjs`)).href);
-    fn = { v2: mod.default };
+    fn = mod.default ? { v2: mod.default } : { v1: mod.handler };
   } else if (existsSync(join(dir, `${name}.js`))) {
     fn = { v1: require(join(dir, `${name}.js`)).handler };
   }

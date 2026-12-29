@@ -20,6 +20,14 @@ const THREADS_PASSWORD_KV = readFileSync(new URL('./fixtures/ellivien/thread-fun
 // A Password + KV portal with Ellivien Voice Mode: sendPortalTurn() and
 // sendMessage(). Voice Mode doesn't change the thread functions.
 const VOICE_MODE = readFileSync(new URL('./fixtures/ellivien/send-portal-turn-voice-mode.js.txt', import.meta.url), 'utf8');
+// Her sendMessage() after her Flex update of 25 December 2026 (test/flex.test.mjs
+// runs these edited).
+const FLEX_BASIC = readFileSync(new URL('./fixtures/ellivien/send-message-flex-basic.js.txt', import.meta.url), 'utf8');
+const FLEX_PASSWORD_KV = readFileSync(new URL('./fixtures/ellivien/send-message-flex-password-kv.js.txt', import.meta.url), 'utf8');
+// Her current portal with Voice Mode wired in (test/voice-mode-current.test.mjs
+// runs these edited).
+const VOICE_CURRENT_BASIC = readFileSync(new URL('./fixtures/ellivien/voice-mode-current-basic.js.txt', import.meta.url), 'utf8');
+const VOICE_CURRENT_PASSWORD_KV = readFileSync(new URL('./fixtures/ellivien/voice-mode-current-password-kv.js.txt', import.meta.url), 'utf8');
 const VERSIONS = [
   { name: 'basic', send: BASIC, threadFns: THREADS_BASIC },
   { name: 'Password + KV', send: PASSWORD_KV, threadFns: THREADS_PASSWORD_KV },
@@ -149,17 +157,44 @@ test('a page that has changed is left alone, with the edit named', () => {
 test('the edits file and the script read the same blocks', () => {
   const edits = readEdits();
   assert.equal(edits.length, 9);
-  assert.equal(edits[0].finds.length, 3);
+  assert.equal(edits[0].finds.length, 6);
   assert.ok(BASIC.includes(edits[0].finds[0]));
   assert.ok(PASSWORD_KV.includes(edits[0].finds[1]));
-  assert.ok(VOICE_MODE.includes(edits[0].finds[2]));
-  // Each FIND has its own REPLACE: Voice Mode's passes the cancel signal on.
+  // After her Flex update, one FIND fits both her pages.
+  assert.ok(FLEX_BASIC.includes(edits[0].finds[2]) && FLEX_PASSWORD_KV.includes(edits[0].finds[2]));
+  assert.ok(VOICE_CURRENT_BASIC.includes(edits[0].finds[3]) && !VOICE_CURRENT_PASSWORD_KV.includes(edits[0].finds[3]));
+  assert.ok(VOICE_CURRENT_PASSWORD_KV.includes(edits[0].finds[4]) && !VOICE_CURRENT_BASIC.includes(edits[0].finds[4]));
+  assert.ok(edits[0].finds[3].includes(edits[0].finds[2]) && edits[0].finds[4].includes(edits[0].finds[2]), 'each contains the plain current version');
+  assert.ok(VOICE_MODE.includes(edits[0].finds[5]));
+  // Each FIND has its own REPLACE: Voice Mode's passes the cancel signal on,
+  // and the Flex one passes her Flex choice and her "Flex is busy" dialog.
   assert.equal(edits[0].replaces[0], edits[0].replaces[1]);
-  assert.match(edits[0].replaces[2], /\bsignal\n/);
-  assert.equal(edits[1].finds.length, 2);
+  assert.match(edits[0].replaces[2], /useFlex: useFlexForMessage,\n {6}chooseFlexRetry,\n/);
+  assert.match(edits[0].replaces[3], /signal: activeTurnSignal \|\| undefined/);
+  assert.match(edits[0].replaces[4], /signal: activeTurnSignal \|\| undefined/);
+  assert.match(edits[0].replaces[5], /\bsignal\n/);
+  assert.equal(edits[1].finds.length, 4);
   assert.ok(PASSWORD_KV.includes(edits[1].finds[0]) && BASIC.includes(edits[1].finds[0]));
-  assert.ok(VOICE_MODE.includes(edits[1].finds[1]));
+  assert.ok(FLEX_BASIC.includes(edits[1].finds[1]) && FLEX_PASSWORD_KV.includes(edits[1].finds[1]));
+  assert.match(edits[1].replaces[1], /window\.EscapePod\.errorText\(error, notice\) : notice/);
+  assert.ok(VOICE_CURRENT_BASIC.includes(edits[1].finds[2]) && VOICE_CURRENT_PASSWORD_KV.includes(edits[1].finds[2]));
+  assert.match(edits[1].replaces[2], /window\.EscapePod\.errorText\(error, notice\) : notice/);
+  assert.ok(VOICE_MODE.includes(edits[1].finds[3]));
   assert.ok(!VOICE_MODE.includes(edits[1].finds[0]), 'the older FIND can’t match the Voice Mode page too');
+  // No page matches more than one version of an edit, except that a Voice
+  // Mode page on the current portal has the plain current version inside its
+  // own (the script uses the more specific one: test/voice-mode-current.test.mjs).
+  for (const page of [BASIC, PASSWORD_KV, FLEX_BASIC, FLEX_PASSWORD_KV, VOICE_MODE]) {
+    for (const edit of edits.slice(0, 2)) assert.ok(edit.finds.filter((find) => page.includes(find)).length <= 1);
+  }
+  // On her Flex pages, all nine apply, and a second run changes nothing.
+  for (const send of [FLEX_BASIC, FLEX_PASSWORD_KV]) {
+    const result = applyEdits(pageOf({ send, threadFns: THREADS_BASIC }));
+    assert.deepEqual(result.problems, []);
+    assert.equal(result.applied.length, 9);
+    assert.doesNotMatch(result.html, /requestReply\(/, 'her proxy call is replaced by the Pod’s');
+    assert.equal(applyEdits(result.html).changed, false);
+  }
   assert.ok(edits.slice(2).every((edit) => edit.finds.length === 1 && edit.replaces.length === 1));
 });
 
@@ -555,7 +590,7 @@ test('the fine-tune pill: asleep, no minutes, waking, awake, nearly out, not set
   assert.equal(pillView({ configured: true, state: 'asleep', canWake: true, minutesAvailable: 30 }, { busy: true }).button.label, 'Waking…');
 });
 
-test('the fine-tune pill with free hosting: no minutes, plain Wake, and a refreshing note', () => {
+test('the fine-tune pill with free hosting: no minutes, plain Wake, no Sleep, and a refreshing note', () => {
   const { pillView } = loadPod()._internals;
   const plain = (value) => JSON.parse(JSON.stringify(value));
   const free = { configured: true, freeHosting: true };
@@ -564,7 +599,7 @@ test('the fine-tune pill with free hosting: no minutes, plain Wake, and a refres
   assert.match(pillView({ ...free, state: 'waking', refreshing: true }).text, /24-hour limit/);
   const awake = pillView({ ...free, state: 'awake' });
   assert.equal(awake.text, 'The fine-tune is awake · free hosting');
-  assert.deepEqual(plain(awake.button), { action: 'sleep', label: 'Sleep' });
+  assert.equal(awake.button, null, 'no Sleep button: free hosting just stays awake');
   assert.equal(awake.warn, undefined);
 });
 
@@ -599,4 +634,12 @@ test('the engine buttons: unset engines grayed out; a basic portal can’t switc
   const basicView = basic._internals.engineView();
   assert.ok(basicView.buttons.every((b) => b.disabled));
   assert.match(basicView.note, /Password \+ KV/);
+});
+
+test('the fine-tune pill says when Azure couldn’t finish waking it', () => {
+  const { pillView } = loadPod()._internals;
+  const view = pillView({ configured: true, state: 'asleep', canWake: true, minutesAvailable: 26, wakeFailed: true });
+  assert.match(view.problem, /Azure couldn’t finish waking the fine-tune/);
+  assert.equal(view.button.action, 'wake');
+  assert.equal(pillView({ configured: true, state: 'asleep', canWake: true, minutesAvailable: 26 }).problem, '');
 });

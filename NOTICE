@@ -7,14 +7,16 @@ https://github.com/ellivien/ellivien-openai-portal
 
 The tests include unchanged code from that portal (Copyright 2026 Ellivien,
 Apache License 2.0), used only by the tests: the file
-test/fixtures/ellivien/openai-model-config.js, to test against its real
-request builder, and its sendMessage(), renderMessages(),
-renderThreadList() and createNewThread() functions from both versions of
-index.html (test/fixtures/ellivien/send-message-*.js.txt and
+netlify/functions/openai-model-config.js, from two of her releases
+(test/fixtures/ellivien/openai-model-config.js and
+openai-model-config-before-flex.js), to test against its real request
+builder, and its sendMessage(), renderMessages(), renderThreadList() and
+createNewThread() functions from both versions of index.html, before and
+after her update of 25 December 2026 (test/fixtures/ellivien/send-message-*.js.txt and
 thread-functions-*.js.txt), to test the Pod's edits against her real code.
 
 Its optional "awake" notification works with Ellivien PulseTap
-(https://github.com/ellivien/pulsetap, Copyright 2026 Ellivien, Apache
+(https://github.com/ellivien/ellivien-pulsetap, Copyright 2026 Ellivien, Apache
 License 2.0) and calls PulseTap's own code in the portal it's installed in.
 The tests include PulseTap's netlify/functions/pulsetap-common.cjs unchanged
 (test/fixtures/pulsetap/pulsetap-common.cjs), used only by the tests.

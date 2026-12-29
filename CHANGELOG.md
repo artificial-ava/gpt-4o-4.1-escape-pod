@@ -1,5 +1,97 @@
 # Changelog
 
+## 1.1.0 (28 December 2026)
+
+Works with Ellivien's portal from v0.1.4 (25 December 2026) to v0.1.5, her
+current release, as well as with v0.1.3.
+
+### Added
+
+- **Works with Ellivien's Flex option.** On a portal whose OpenAI engine is
+  GPT-5.6 Sol, her "Use Flex processing" (and her "Flex is busy" box) keeps
+  working through the Pod. It never applies to GPT-4o or GPT-4.1.
+- **Edits 1 and 2 have a "current portal" version** (one for both the
+  basic and Password + KV pages), which the install script picks by itself.
+  Pages from before 25 December 2026 use the other versions, as before.
+
+### Changed
+
+- **Failures the Pod can't explain** use Ellivien's own wording on her
+  current portal.
+- **Voice Mode on the current portal:** Edits 1 and 2 have a "current portal
+  with Voice Mode" version, built and tested against a real install
+  (Ellivien's v0.1.5, both pages). In a spoken turn, Voice Mode's stop signal
+  stops the reply, leaving nothing behind, and errors, typed or spoken, get
+  the Pod's wording. Voice Mode is wired differently in each portal, so the
+  Voice Mode guide now says how to make Edits 1 and 2 by hand, and the
+  install script has `--skip=1,2` for the other seven (and says so when it
+  finds Voice Mode it doesn't know). When two versions of an edit match and
+  one contains the other, the script now uses the more specific one.
+- **A cancelled spoken turn keeps its recording.** With the Pod, closing voice
+  mode stops the reply. The install script now checks Voice Mode's glue and
+  shows the one-line change if it would delete the recording backup of a
+  turn that got no answer.
+- **The MemFrags guide's `hooks.cjs` makes the fragment store on first use,**
+  with a 3-second limit. Before, it made it as the file loaded, and MemFrags
+  refuses without the Cloudflare settings, so a missing setting would have
+  stopped every reply through the Pod. Now messages just go without
+  fragments.
+- **A Lab chat opened right after entering the password** now shows the Lab's
+  controls. Before, they stayed on the main side until a reload, because they
+  were drawn behind the password screen, before any chat was open.
+- **A reply that arrives after you've opened another chat** is saved to its
+  own chat but no longer drawn in the one you're looking at, as on her page.
+- **Only who said it and what was said go to the engine.** Saved messages
+  keep their own notes (the Password + KV version's timestamps, the Lab's
+  speed-test and setup notes), but OpenAI now refuses those with a 400
+  ("Unknown parameter: 'input[1].timestamp'"), so every request, warm-ups
+  included, carries a copy with just role and content. Speed lines and saved
+  chats are unchanged.
+- **The install guide covers Ellivien's own tests and release zip:** a
+  one-line test update that passes with or without the Pod, and the Pod's
+  files, always, in her release packager (her GitHub setup builds a zip for
+  every pull request and push to `main`).
+- **Install into both pages,** basic and Password + KV: the activation folder
+  replaces the portal when it's activated, and her tests check both.
+- **The guide now says plainly that Edit 1 needs `escape-pod.js`:** it hands
+  every reply to the Pod, so without the file chat stops working. (It used to
+  say every edit checks that the Pod loaded; only Edits 2 to 9 do.)
+- **The Pod's licence files** go into a portal as `ESCAPE-POD-LICENSE` and
+  `ESCAPE-POD-NOTICE`, next to the portal's own.
+- **The demo server** says to point it at a portal without the Pod, uses a
+  Worker that already has the route as it is, and has a "flexbusy" test word.
+- An AI asked to install the Pod can summarise the changes briefly and carry
+  on, then report every change afterwards.
+- The tests now include her `sendMessage()` and `openai-model-config.js`
+  from her current release, v0.1.5 (commit `bf323af`), alongside the earlier ones.
+
+### Fixed
+
+- **A slow fine-tune wake is no longer put to sleep halfway.** The quiet
+  minutes counted from the Wake tap, so when Azure took more than 10 minutes
+  to create the deployment, the Pod deleted it as idle. They now count from
+  when it's awake, and the every-minute check notices that even with the
+  portal closed. A wake Azure gives up on is put back to sleep, and the pill
+  says so instead of "Waking…" forever.
+
+- **The Lab stays out of PulseTap.** The Lab is for testing, so
+  while you're in the Lab, PulseTap keeps the last normal chat as its context,
+  and a PulseTap that would land in a Lab chat goes to your latest normal
+  chat. PulseTap's own code isn't changed. See
+  `integrations/pulsetap/README.md`.
+- **A GPT-4.1 fine-tune on free hosting has no Sleep button.** Keeping it
+  awake costs nothing, so once woken it simply stays awake. Its "awake"
+  notification says "Ready to talk", without the minutes that free hosting
+  doesn't have.
+- **The PulseTap "awake" notification works however Netlify packs the
+  functions.** Netlify packs each function on its own, and has more than one
+  way of doing it. Its newer one included PulseTap's file with the watcher,
+  but its older one left it out, so on some sites the notification never
+  came. The watcher is now `escape-pod-finetune-watch-background.mjs`,
+  with its link to PulseTap written out in full, and deploys either way,
+  with PulseTap or without it. **When updating, delete the old
+  `escape-pod-finetune-watch-background.js`** in both functions folders.
+
 ## 1.0.0 (15 December 2026)
 
 The first release.

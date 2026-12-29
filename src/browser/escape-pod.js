@@ -7,6 +7,9 @@
        and how replies appear (All at once, or As it's written);
      - the fine-tune pill above the message box (asleep, waking, awake, with
        Wake and Sleep), when the fine-tune is chosen and its switch is set up;
+     - Flex processing on every route: Ellivien's "Use Flex processing"
+       (OpenAI), with her "Flex is busy" dialog when Flex is busy (see
+       sendReply);
      - EscapePod.getReply(), which sendMessage() calls to get each reply, and
        EscapePod.errorText(), which turns a failure into a plain message;
      - the Lab: a separate room of test chats ("Go to the Lab" above the
@@ -41,7 +44,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
 
   const ROUTES = Object.freeze({
     stream: '/.netlify/functions/escape-pod-stream',
@@ -71,6 +74,9 @@
   const LAB_PROMPT_KEY = 'escapePodLabPrompt';
   const LAB_PROMPT_REVISION_KEY = 'escapePodLabPromptRevision';
   const SIDE_KEY = 'escapePodSide'; // 'lab' or 'main': the side this device last showed
+  // Flex busy: how many times the person is offered "Retry Flex" for one
+  // message, as on Ellivien's page.
+  const FLEX_MAX_RETRIES = 3;
   // Chunked trimming for the local model: at least this many of your
   // messages (and as many replies) stay, and older ones drop off this many
   // at a time.
@@ -115,6 +121,13 @@
       errHttp: "Something went wrong (HTTP {status}). Try again in a moment.",
       errUnreachable: "{who} couldn't be reached. Try again in a moment.",
       errTimeout: "The reply took longer than Netlify's 60-second limit, so it was stopped. Please try again.",
+      errFlexBusy: "Flex is busy right now. This attempt was free. Try again in a moment.",
+      errFlexCancelled: "Cancelled. This Flex attempt was free.",
+      errFlexStillBusy: "Flex is still busy. No charge for these attempts. Try later.",
+      errOpenaiFlexUnsupported: "This portal's OpenAI model can't use Flex, so nothing was sent. Turn off “Use Flex processing” to use Standard.",
+      errTimeoutFlex: "The Flex reply took too long, so it was stopped. You may still be charged for it. Check your usage before resending.",
+      errCutOffFlex: "The Flex reply was cut off before any words arrived. You may still be charged for it. Check your usage before resending.",
+      errUnreachableFlex: "{who} couldn't be reached during a Flex reply. You may still be charged for it. Check your usage before resending.",
       errFinetuneAsleep: "The fine-tune is asleep. Tap Wake above the message box, then send again.",
       errFinetuneWaking: "The fine-tune is still waking up (it takes a few minutes). Try again in a moment.",
       errLocalUnreachable: "The local model isn't answering right now. The computer running it may be asleep, or its model server may be off. Wake it and try again, or choose another engine.",
@@ -198,6 +211,7 @@
       resetEmpty: "Your companion prompt is empty, so there was nothing to copy.",
       pillAsleep: "The fine-tune is asleep",
       pillAsleepNone: "The fine-tune is asleep · no minutes left today",
+      pillWakeFailed: "Azure couldn’t finish waking the fine-tune, so it was put back to sleep. Only the minutes it was waking were used. Try Wake again.",
       pillWake: "Wake ({min})",
       pillWaking: "Waking…",
       pillWakingText: "Waking the fine-tune… this takes a few minutes",
@@ -251,6 +265,13 @@
       errHttp: "Algo salió mal (HTTP {status}). Inténtalo de nuevo en un momento.",
       errUnreachable: "No se pudo conectar con {who}. Inténtalo de nuevo en un momento.",
       errTimeout: "La respuesta tardó más que el límite de 60 segundos de Netlify, así que se detuvo. Inténtalo de nuevo.",
+      errFlexBusy: "Flex está ocupado ahora mismo. Este intento fue gratis. Inténtalo de nuevo en un momento.",
+      errFlexCancelled: "Cancelado. Este intento con Flex fue gratis.",
+      errFlexStillBusy: "Flex sigue ocupado. Estos intentos no tienen coste. Inténtalo más tarde.",
+      errOpenaiFlexUnsupported: "El modelo de OpenAI de este portal no puede usar Flex, así que no se envió nada. Desactiva “Use Flex processing” para usar Standard.",
+      errTimeoutFlex: "La respuesta con Flex tardó demasiado, así que se detuvo. Puede que aun así se te cobre. Revisa tu consumo antes de volver a enviarla.",
+      errCutOffFlex: "La respuesta con Flex se cortó antes de que llegara ninguna palabra. Puede que aun así se te cobre. Revisa tu consumo antes de volver a enviarla.",
+      errUnreachableFlex: "No se pudo contactar con {who} durante una respuesta con Flex. Puede que aun así se te cobre. Revisa tu consumo antes de volver a enviarla.",
       errFinetuneAsleep: "El fine-tune está dormido. Toca Despertar encima del cuadro de mensaje y vuelve a enviar.",
       errFinetuneWaking: "El fine-tune todavía se está despertando (tarda unos minutos). Inténtalo de nuevo en un momento.",
       errLocalUnreachable: "El modelo local no responde ahora mismo. Puede que el ordenador donde se ejecuta esté en reposo o que su servidor del modelo esté apagado. Despiértalo e inténtalo de nuevo, o elige otro motor.",
@@ -334,6 +355,7 @@
       resetEmpty: "Tu prompt de compañía está vacío, así que no había nada que copiar.",
       pillAsleep: "El fine-tune está dormido",
       pillAsleepNone: "El fine-tune está dormido · no quedan minutos hoy",
+      pillWakeFailed: "Azure no pudo terminar de despertar el fine-tune, así que se volvió a dormir. Solo se usaron los minutos que estuvo despertando. Prueba Despertar otra vez.",
       pillWake: "Despertar ({min})",
       pillWaking: "Despertando…",
       pillWakingText: "Despertando el fine-tune… tarda unos minutos",
@@ -387,6 +409,13 @@
       errHttp: "Un problème est survenu (HTTP {status}). Réessayez dans un instant.",
       errUnreachable: "Impossible de joindre {who}. Réessayez dans un instant.",
       errTimeout: "La réponse a dépassé la limite de 60 secondes de Netlify, elle a donc été arrêtée. Veuillez réessayer.",
+      errFlexBusy: "Flex est occupé pour le moment. Cette tentative était gratuite. Réessayez dans un instant.",
+      errFlexCancelled: "Annulé. Cette tentative Flex était gratuite.",
+      errFlexStillBusy: "Flex est toujours occupé. Ces tentatives n’ont rien coûté. Réessayez plus tard.",
+      errOpenaiFlexUnsupported: "Le modèle OpenAI de ce portail ne peut pas utiliser Flex, donc rien n’a été envoyé. Désactivez “Use Flex processing” pour utiliser Standard.",
+      errTimeoutFlex: "La réponse Flex a pris trop de temps, elle a donc été arrêtée. Elle peut quand même vous être facturée. Vérifiez votre consommation avant de renvoyer.",
+      errCutOffFlex: "La réponse Flex a été coupée avant l’arrivée du moindre mot. Elle peut quand même vous être facturée. Vérifiez votre consommation avant de renvoyer.",
+      errUnreachableFlex: "Impossible de joindre {who} pendant une réponse Flex. Elle peut quand même vous être facturée. Vérifiez votre consommation avant de renvoyer.",
       errFinetuneAsleep: "Le fine-tune est endormi. Touchez Réveiller au-dessus de la zone de message, puis renvoyez.",
       errFinetuneWaking: "Le fine-tune est encore en train de se réveiller (cela prend quelques minutes). Réessayez dans un instant.",
       errLocalUnreachable: "Le modèle local ne répond pas pour le moment. L’ordinateur qui l’exécute est peut-être en veille, ou son serveur de modèle est éteint. Réveillez-le et réessayez, ou choisissez un autre moteur.",
@@ -470,6 +499,7 @@
       resetEmpty: "Votre prompt de compagnon est vide, il n’y avait donc rien à copier.",
       pillAsleep: "Le fine-tune est endormi",
       pillAsleepNone: "Le fine-tune est endormi · plus de minutes aujourd’hui",
+      pillWakeFailed: "Azure n’a pas pu finir de réveiller le fine-tune, il a donc été rendormi. Seules les minutes de réveil ont été utilisées. Réessayez Réveiller.",
       pillWake: "Réveiller ({min})",
       pillWaking: "Réveil…",
       pillWakingText: "Réveil du fine-tune… cela prend quelques minutes",
@@ -523,6 +553,13 @@
       errHttp: "Algo correu mal (HTTP {status}). Tente novamente daqui a pouco.",
       errUnreachable: "Não foi possível contactar {who}. Tente novamente daqui a pouco.",
       errTimeout: "A resposta demorou mais do que o limite de 60 segundos da Netlify, por isso foi parada. Tente novamente.",
+      errFlexBusy: "O Flex está ocupado agora. Esta tentativa foi gratuita. Tente novamente daqui a pouco.",
+      errFlexCancelled: "Cancelado. Esta tentativa com Flex foi gratuita.",
+      errFlexStillBusy: "O Flex continua ocupado. Estas tentativas não foram cobradas. Tente mais tarde.",
+      errOpenaiFlexUnsupported: "O modelo da OpenAI deste portal não pode usar o Flex, então nada foi enviado. Desligue “Use Flex processing” para usar o Standard.",
+      errTimeoutFlex: "A resposta com Flex demorou demais, por isso foi parada. Ainda pode ser cobrada. Verifique seu uso antes de reenviar.",
+      errCutOffFlex: "A resposta com Flex foi cortada antes de chegar qualquer palavra. Ainda pode ser cobrada. Verifique seu uso antes de reenviar.",
+      errUnreachableFlex: "Não foi possível contatar {who} durante uma resposta com Flex. Ainda pode ser cobrada. Verifique seu uso antes de reenviar.",
       errFinetuneAsleep: "O fine-tune está a dormir. Toque em Acordar por cima da caixa de mensagem e volte a enviar.",
       errFinetuneWaking: "O fine-tune ainda está a acordar (demora alguns minutos). Tente novamente daqui a pouco.",
       errLocalUnreachable: "O modelo local não está a responder neste momento. O computador que o executa pode estar em suspensão, ou o servidor do modelo pode estar desligado. Acorde-o e tente novamente, ou escolha outro motor.",
@@ -606,6 +643,7 @@
       resetEmpty: "O seu prompt de companhia está vazio, por isso não havia nada para copiar.",
       pillAsleep: "O fine-tune está a dormir",
       pillAsleepNone: "O fine-tune está a dormir · sem minutos hoje",
+      pillWakeFailed: "O Azure não conseguiu acabar de acordar o fine-tune, por isso voltou a dormir. Só foram usados os minutos em que esteve a acordar. Tente Acordar outra vez.",
       pillWake: "Acordar ({min})",
       pillWaking: "A acordar…",
       pillWakingText: "A acordar o fine-tune… demora alguns minutos",
@@ -659,6 +697,13 @@
       errHttp: "Etwas ist schiefgelaufen (HTTP {status}). Versuche es gleich noch einmal.",
       errUnreachable: "{who} war nicht erreichbar. Versuche es gleich noch einmal.",
       errTimeout: "Die Antwort hat länger als Netlifys Grenze von 60 Sekunden gedauert und wurde deshalb gestoppt. Bitte versuche es noch einmal.",
+      errFlexBusy: "Flex ist gerade ausgelastet. Dieser Versuch war kostenlos. Versuche es gleich noch einmal.",
+      errFlexCancelled: "Abgebrochen. Dieser Flex-Versuch war kostenlos.",
+      errFlexStillBusy: "Flex ist immer noch ausgelastet. Diese Versuche haben nichts gekostet. Versuche es später noch einmal.",
+      errOpenaiFlexUnsupported: "Das OpenAI-Modell dieses Portals kann Flex nicht nutzen, deshalb wurde nichts gesendet. Schalte “Use Flex processing” aus, um Standard zu nutzen.",
+      errTimeoutFlex: "Die Flex-Antwort hat zu lange gedauert und wurde deshalb gestoppt. Sie kann trotzdem berechnet werden. Prüfe deinen Verbrauch, bevor du erneut sendest.",
+      errCutOffFlex: "Die Flex-Antwort wurde abgebrochen, bevor ein Wort ankam. Sie kann trotzdem berechnet werden. Prüfe deinen Verbrauch, bevor du erneut sendest.",
+      errUnreachableFlex: "{who} war während einer Flex-Antwort nicht erreichbar. Sie kann trotzdem berechnet werden. Prüfe deinen Verbrauch, bevor du erneut sendest.",
       errFinetuneAsleep: "Das Fine-Tune schläft. Tippe über dem Nachrichtenfeld auf Aufwecken und sende dann noch einmal.",
       errFinetuneWaking: "Das Fine-Tune wird noch geweckt (das dauert ein paar Minuten). Versuche es gleich noch einmal.",
       errLocalUnreachable: "Das lokale Modell antwortet gerade nicht. Der Computer, auf dem es läuft, schläft vielleicht, oder sein Modellserver ist aus. Wecke ihn und versuche es noch einmal, oder wähle eine andere Engine.",
@@ -742,6 +787,7 @@
       resetEmpty: "Dein Begleiter-Prompt ist leer, es gab also nichts zu kopieren.",
       pillAsleep: "Das Fine-Tune schläft",
       pillAsleepNone: "Das Fine-Tune schläft · heute keine Minuten mehr",
+      pillWakeFailed: "Azure konnte das Fine-Tune nicht fertig aufwecken, deshalb schläft es wieder. Verbraucht wurden nur die Minuten des Aufweckens. Versuche es erneut mit Aufwecken.",
       pillWake: "Aufwecken ({min})",
       pillWaking: "Wird geweckt…",
       pillWakingText: "Das Fine-Tune wird geweckt… das dauert ein paar Minuten",
@@ -795,6 +841,13 @@
       errHttp: "Qualcosa è andato storto (HTTP {status}). Riprova tra un momento.",
       errUnreachable: "Impossibile raggiungere {who}. Riprova tra un momento.",
       errTimeout: "La risposta ha superato il limite di 60 secondi di Netlify, quindi è stata fermata. Riprova.",
+      errFlexBusy: "Flex è occupato in questo momento. Questo tentativo era gratuito. Riprova tra poco.",
+      errFlexCancelled: "Annullato. Questo tentativo con Flex era gratuito.",
+      errFlexStillBusy: "Flex è ancora occupato. Questi tentativi non sono stati addebitati. Riprova più tardi.",
+      errOpenaiFlexUnsupported: "Il modello OpenAI di questo portale non può usare Flex, quindi non è stato inviato nulla. Disattiva “Use Flex processing” per usare Standard.",
+      errTimeoutFlex: "La risposta con Flex ha impiegato troppo tempo, quindi è stata fermata. Potrebbe esserti comunque addebitata. Controlla il tuo consumo prima di inviarla di nuovo.",
+      errCutOffFlex: "La risposta con Flex si è interrotta prima che arrivasse qualsiasi parola. Potrebbe esserti comunque addebitata. Controlla il tuo consumo prima di inviarla di nuovo.",
+      errUnreachableFlex: "Non è stato possibile raggiungere {who} durante una risposta con Flex. Potrebbe esserti comunque addebitata. Controlla il tuo consumo prima di inviarla di nuovo.",
       errFinetuneAsleep: "Il fine-tune dorme. Tocca Sveglia sopra la casella del messaggio, poi invia di nuovo.",
       errFinetuneWaking: "Il fine-tune si sta ancora svegliando (ci vuole qualche minuto). Riprova tra un momento.",
       errLocalUnreachable: "Il modello locale non risponde in questo momento. Il computer su cui gira potrebbe essere in stop, o il suo server del modello potrebbe essere spento. Riattivalo e riprova, oppure scegli un altro motore.",
@@ -878,6 +931,7 @@
       resetEmpty: "Il tuo prompt del compagno è vuoto, quindi non c’era nulla da copiare.",
       pillAsleep: "Il fine-tune dorme",
       pillAsleepNone: "Il fine-tune dorme · nessun minuto rimasto oggi",
+      pillWakeFailed: "Azure non è riuscito a finire di svegliare il fine-tune, quindi è tornato a dormire. Sono stati usati solo i minuti del risveglio. Riprova con Sveglia.",
       pillWake: "Sveglia ({min})",
       pillWaking: "Risveglio…",
       pillWakingText: "Risveglio del fine-tune… ci vuole qualche minuto",
@@ -931,6 +985,13 @@
       errHttp: "Coś poszło nie tak (HTTP {status}). Spróbuj ponownie za chwilę.",
       errUnreachable: "{who}: brak połączenia. Spróbuj ponownie za chwilę.",
       errTimeout: "Odpowiedź trwała dłużej niż 60-sekundowy limit Netlify, więc została zatrzymana. Spróbuj ponownie.",
+      errFlexBusy: "Flex jest teraz zajęty. Ta próba była bezpłatna. Spróbuj ponownie za chwilę.",
+      errFlexCancelled: "Anulowano. Ta próba z Flex była bezpłatna.",
+      errFlexStillBusy: "Flex nadal jest zajęty. Za te próby nic nie pobrano. Spróbuj później.",
+      errOpenaiFlexUnsupported: "Model OpenAI w tym portalu nie może używać Flex, więc nic nie wysłano. Wyłącz “Use Flex processing”, by używać Standard.",
+      errTimeoutFlex: "Odpowiedź z Flex trwała zbyt długo, więc została zatrzymana. Mimo to możesz zostać obciążony. Sprawdź swoje zużycie przed ponownym wysłaniem.",
+      errCutOffFlex: "Odpowiedź z Flex została przerwana, zanim dotarło jakiekolwiek słowo. Mimo to możesz zostać obciążony. Sprawdź swoje zużycie przed ponownym wysłaniem.",
+      errUnreachableFlex: "Nie udało się połączyć z {who} podczas odpowiedzi z Flex. Mimo to możesz zostać obciążony. Sprawdź swoje zużycie przed ponownym wysłaniem.",
       errFinetuneAsleep: "Fine-tune śpi. Dotknij Obudź nad polem wiadomości, a potem wyślij ponownie.",
       errFinetuneWaking: "Fine-tune wciąż się budzi (trwa to kilka minut). Spróbuj ponownie za chwilę.",
       errLocalUnreachable: "Model lokalny teraz nie odpowiada. Komputer, na którym działa, może być uśpiony albo jego serwer modelu może być wyłączony. Obudź go i spróbuj ponownie albo wybierz inny silnik.",
@@ -1014,6 +1075,7 @@
       resetEmpty: "Twój prompt towarzysza jest pusty, więc nie było czego skopiować.",
       pillAsleep: "Fine-tune śpi",
       pillAsleepNone: "Fine-tune śpi · na dziś brak minut",
+      pillWakeFailed: "Azure nie zdołał dokończyć budzenia fine-tune’a, więc znów śpi. Zużyto tylko minuty budzenia. Spróbuj ponownie Obudź.",
       pillWake: "Obudź ({min})",
       pillWaking: "Budzenie…",
       pillWakingText: "Budzenie fine-tune… to trwa kilka minut",
@@ -1067,6 +1129,13 @@
       errHttp: "Что-то пошло не так (HTTP {status}). Попробуйте ещё раз чуть позже.",
       errUnreachable: "{who}: нет связи. Попробуйте ещё раз чуть позже.",
       errTimeout: "Ответ шёл дольше 60-секундного лимита Netlify, поэтому он был остановлен. Попробуйте ещё раз.",
+      errFlexBusy: "Flex сейчас занят. Эта попытка была бесплатной. Попробуйте ещё раз чуть позже.",
+      errFlexCancelled: "Отменено. Эта попытка с Flex была бесплатной.",
+      errFlexStillBusy: "Flex всё ещё занят. За эти попытки ничего не списано. Попробуйте позже.",
+      errOpenaiFlexUnsupported: "Модель OpenAI в этом портале не поддерживает Flex, поэтому ничего не отправлено. Выключите “Use Flex processing”, чтобы использовать Standard.",
+      errTimeoutFlex: "Ответ с Flex шёл слишком долго, поэтому он был остановлен. За него всё равно могут списать оплату. Проверьте расход, прежде чем отправлять снова.",
+      errCutOffFlex: "Ответ с Flex оборвался до того, как пришло хоть одно слово. За него всё равно могут списать оплату. Проверьте расход, прежде чем отправлять снова.",
+      errUnreachableFlex: "Не удалось связаться с {who} во время ответа с Flex. За него всё равно могут списать оплату. Проверьте расход, прежде чем отправлять снова.",
       errFinetuneAsleep: "Fine-tune спит. Нажмите «Разбудить» над полем сообщения, затем отправьте ещё раз.",
       errFinetuneWaking: "Fine-tune ещё просыпается (это занимает несколько минут). Попробуйте ещё раз чуть позже.",
       errLocalUnreachable: "Локальная модель сейчас не отвечает. Возможно, компьютер, на котором она работает, спит или его сервер модели выключен. Разбудите его и попробуйте ещё раз или выберите другой движок.",
@@ -1150,6 +1219,7 @@
       resetEmpty: "Ваш промпт компаньона пуст, так что копировать было нечего.",
       pillAsleep: "Fine-tune спит",
       pillAsleepNone: "Fine-tune спит · на сегодня минут не осталось",
+      pillWakeFailed: "Azure не смог до конца разбудить fine-tune, поэтому он снова спит. Потрачены только минуты пробуждения. Попробуйте «Разбудить» ещё раз.",
       pillWake: "Разбудить ({min})",
       pillWaking: "Пробуждение…",
       pillWakingText: "Fine-tune просыпается… это займёт несколько минут",
@@ -1203,6 +1273,13 @@
       errHttp: "問題が発生しました（HTTP {status}）。少し後でもう一度お試しください。",
       errUnreachable: "{who}に接続できませんでした。少し後でもう一度お試しください。",
       errTimeout: "返信がNetlifyの60秒の制限を超えたため、停止しました。もう一度お試しください。",
+      errFlexBusy: "Flexは現在混み合っています。今回の試行は無料でした。少ししてからもう一度お試しください。",
+      errFlexCancelled: "キャンセルしました。今回のFlexの試行は無料でした。",
+      errFlexStillBusy: "Flexはまだ混み合っています。これらの試行に料金はかかっていません。後でお試しください。",
+      errOpenaiFlexUnsupported: "このポータルのOpenAIモデルはFlexを使えないため、何も送信していません。Standardを使うには“Use Flex processing”をオフにしてください。",
+      errTimeoutFlex: "Flexの返信に時間がかかりすぎたため、停止しました。それでも料金がかかる場合があります。送り直す前に使用量を確認してください。",
+      errCutOffFlex: "Flexの返信が、言葉が届く前に途切れました。それでも料金がかかる場合があります。送り直す前に使用量を確認してください。",
+      errUnreachableFlex: "Flexの返信中に{who}に接続できませんでした。それでも料金がかかる場合があります。送り直す前に使用量を確認してください。",
       errFinetuneAsleep: "ファインチューンはスリープ中です。メッセージ欄の上の「起こす」をタップしてから、もう一度送信してください。",
       errFinetuneWaking: "ファインチューンはまだ起動中です（数分かかります）。少し後でもう一度お試しください。",
       errLocalUnreachable: "ローカルモデルが今は応答していません。動かしているコンピューターがスリープ中か、モデルサーバーが止まっている可能性があります。起こしてからもう一度試すか、別のエンジンを選んでください。",
@@ -1286,6 +1363,7 @@
       resetEmpty: "コンパニオンのプロンプトが空なので、コピーするものがありませんでした。",
       pillAsleep: "ファインチューンはスリープ中",
       pillAsleepNone: "ファインチューンはスリープ中 · 今日の残り時間なし",
+      pillWakeFailed: "Azureがファインチューンの起動を完了できなかったため、スリープに戻しました。使われたのは起動中の時間だけです。もう一度「起こす」をお試しください。",
       pillWake: "起こす（{min}）",
       pillWaking: "起動中…",
       pillWakingText: "ファインチューンを起動中… 数分かかります",
@@ -1339,6 +1417,13 @@
       errHttp: "문제가 발생했습니다(HTTP {status}). 잠시 후 다시 시도하세요.",
       errUnreachable: "{who}: 연결할 수 없습니다. 잠시 후 다시 시도하세요.",
       errTimeout: "답장이 Netlify의 60초 제한을 넘어 중지되었습니다. 다시 시도하세요.",
+      errFlexBusy: "지금 Flex가 붐빕니다. 이번 시도는 무료였습니다. 잠시 후 다시 시도하세요.",
+      errFlexCancelled: "취소했습니다. 이번 Flex 시도는 무료였습니다.",
+      errFlexStillBusy: "Flex가 여전히 붐빕니다. 이번 시도들에는 요금이 청구되지 않았습니다. 나중에 다시 시도하세요.",
+      errOpenaiFlexUnsupported: "이 포털의 OpenAI 모델은 Flex를 쓸 수 없어서 아무것도 보내지 않았습니다. Standard를 쓰려면 “Use Flex processing”를 끄세요.",
+      errTimeoutFlex: "Flex 답장이 너무 오래 걸려 중지되었습니다. 그래도 요금이 청구될 수 있습니다. 다시 보내기 전에 사용량을 확인하세요.",
+      errCutOffFlex: "Flex 답장이 아무 내용도 도착하기 전에 끊겼습니다. 그래도 요금이 청구될 수 있습니다. 다시 보내기 전에 사용량을 확인하세요.",
+      errUnreachableFlex: "Flex 답장 중에 {who}에 연결할 수 없었습니다. 그래도 요금이 청구될 수 있습니다. 다시 보내기 전에 사용량을 확인하세요.",
       errFinetuneAsleep: "파인튜닝 모델이 잠들어 있습니다. 메시지 입력란 위의 깨우기를 누른 다음 다시 보내세요.",
       errFinetuneWaking: "파인튜닝 모델이 아직 깨어나는 중입니다(몇 분 걸립니다). 잠시 후 다시 시도하세요.",
       errLocalUnreachable: "로컬 모델이 지금 응답하지 않습니다. 모델을 실행하는 컴퓨터가 잠자기 상태이거나 모델 서버가 꺼져 있을 수 있습니다. 깨운 다음 다시 시도하거나 다른 엔진을 선택하세요.",
@@ -1422,6 +1507,7 @@
       resetEmpty: "컴패니언 프롬프트가 비어 있어 복사할 내용이 없었습니다.",
       pillAsleep: "파인튜닝 모델이 잠들어 있습니다",
       pillAsleepNone: "파인튜닝 모델이 잠들어 있습니다 · 오늘 남은 시간 없음",
+      pillWakeFailed: "Azure가 파인튜닝 모델을 끝까지 깨우지 못해 다시 잠들었습니다. 깨우는 동안의 시간만 사용되었습니다. 다시 깨우기를 눌러 보세요.",
       pillWake: "깨우기({min})",
       pillWaking: "깨우는 중…",
       pillWakingText: "파인튜닝 모델을 깨우는 중… 몇 분 걸립니다",
@@ -1475,6 +1561,13 @@
       errHttp: "出了点问题（HTTP {status}）。请稍后重试。",
       errUnreachable: "无法连接到{who}。请稍后重试。",
       errTimeout: "回复超过了 Netlify 的 60 秒限制，所以已停止。请重试。",
+      errFlexBusy: "Flex 现在繁忙。这次尝试是免费的。请稍后再试。",
+      errFlexCancelled: "已取消。这次 Flex 尝试是免费的。",
+      errFlexStillBusy: "Flex 仍然繁忙。这些尝试没有收费。请稍后再试。",
+      errOpenaiFlexUnsupported: "这个门户的 OpenAI 模型不能使用 Flex，所以什么都没有发送。关闭 “Use Flex processing” 即可使用 Standard。",
+      errTimeoutFlex: "Flex 回复用时太长，所以已停止。你仍可能为此被收费。重新发送前请先查看用量。",
+      errCutOffFlex: "Flex 回复在任何文字到达之前就中断了。你仍可能为此被收费。重新发送前请先查看用量。",
+      errUnreachableFlex: "Flex 回复期间无法连接到{who}。你仍可能为此被收费。重新发送前请先查看用量。",
       errFinetuneAsleep: "微调模型正在休眠。请点击消息框上方的“唤醒”，然后重新发送。",
       errFinetuneWaking: "微调模型仍在唤醒中（需要几分钟）。请稍后重试。",
       errLocalUnreachable: "本地模型现在没有响应。运行它的电脑可能处于睡眠状态，或者模型服务器已关闭。请唤醒它后重试，或选择其他引擎。",
@@ -1558,6 +1651,7 @@
       resetEmpty: "你的伴侣提示词是空的，所以没有可复制的内容。",
       pillAsleep: "微调模型正在休眠",
       pillAsleepNone: "微调模型正在休眠 · 今天没有剩余时长",
+      pillWakeFailed: "Azure 未能完成唤醒微调模型，因此已让它重新休眠。只用掉了唤醒期间的时长。请再试一次“唤醒”。",
       pillWake: "唤醒（{min}）",
       pillWaking: "正在唤醒…",
       pillWakingText: "正在唤醒微调模型… 需要几分钟",
@@ -1611,6 +1705,13 @@
       errHttp: "حدث خطأ ما (HTTP {status}). حاول مرة أخرى بعد قليل.",
       errUnreachable: "{who}: تعذّر الوصول. حاول مرة أخرى بعد قليل.",
       errTimeout: "استغرق الرد أكثر من حد Netlify البالغ 60 ثانية، لذلك أُوقف. يُرجى المحاولة مرة أخرى.",
+      errFlexBusy: "Flex مشغول الآن. كانت هذه المحاولة مجانية. حاول مرة أخرى بعد قليل.",
+      errFlexCancelled: "أُلغي. كانت محاولة Flex هذه مجانية.",
+      errFlexStillBusy: "لا يزال Flex مشغولًا. لم تُحتسب أي رسوم على هذه المحاولات. حاول لاحقًا.",
+      errOpenaiFlexUnsupported: "نموذج OpenAI في هذه البوابة لا يدعم Flex، لذلك لم يُرسل شيء. أطفئ “Use Flex processing” لاستخدام Standard.",
+      errTimeoutFlex: "استغرق رد Flex وقتًا طويلًا جدًا، لذلك أُوقف. قد تُحتسب عليه رسوم مع ذلك. تحقّق من استهلاكك قبل إعادة الإرسال.",
+      errCutOffFlex: "انقطع رد Flex قبل وصول أي كلمة. قد تُحتسب عليه رسوم مع ذلك. تحقّق من استهلاكك قبل إعادة الإرسال.",
+      errUnreachableFlex: "تعذّر الوصول إلى {who} أثناء رد Flex. قد تُحتسب عليه رسوم مع ذلك. تحقّق من استهلاكك قبل إعادة الإرسال.",
       errFinetuneAsleep: "النموذج المضبوط نائم. اضغط «إيقاظ» فوق مربع الرسالة، ثم أرسل مرة أخرى.",
       errFinetuneWaking: "النموذج المضبوط ما زال يستيقظ (يستغرق ذلك بضع دقائق). حاول مرة أخرى بعد قليل.",
       errLocalUnreachable: "النموذج المحلي لا يستجيب الآن. قد يكون الحاسوب الذي يشغّله في وضع السكون، أو قد يكون خادم النموذج متوقفًا. أيقظه وحاول مرة أخرى، أو اختر محركًا آخر.",
@@ -1694,6 +1795,7 @@
       resetEmpty: "موجّه الرفيق فارغ، لذلك لم يكن هناك ما يُنسخ.",
       pillAsleep: "النموذج المضبوط نائم",
       pillAsleepNone: "النموذج المضبوط نائم · لا دقائق متبقية اليوم",
+      pillWakeFailed: "لم يتمكن Azure من إكمال إيقاظ النموذج المضبوط، لذا أُعيد إلى النوم. استُخدمت دقائق الإيقاظ فقط. جرّب «إيقاظ» مرة أخرى.",
       pillWake: "إيقاظ ({min})",
       pillWaking: "جارٍ الإيقاظ…",
       pillWakingText: "جارٍ إيقاظ النموذج المضبوط… يستغرق ذلك بضع دقائق",
@@ -1747,6 +1849,13 @@
       errHttp: "कुछ गड़बड़ हो गई (HTTP {status})। थोड़ी देर में फिर से कोशिश करें।",
       errUnreachable: "{who} तक नहीं पहुँचा जा सका। थोड़ी देर में फिर से कोशिश करें।",
       errTimeout: "जवाब में Netlify की 60 सेकंड की सीमा से ज़्यादा समय लगा, इसलिए उसे रोक दिया गया। कृपया फिर से कोशिश करें।",
+      errFlexBusy: "Flex अभी व्यस्त है। यह कोशिश मुफ़्त थी। थोड़ी देर में फिर से कोशिश करें।",
+      errFlexCancelled: "रद्द किया गया। यह Flex कोशिश मुफ़्त थी।",
+      errFlexStillBusy: "Flex अब भी व्यस्त है। इन कोशिशों का कोई शुल्क नहीं लगा। बाद में कोशिश करें।",
+      errOpenaiFlexUnsupported: "इस पोर्टल का OpenAI मॉडल Flex इस्तेमाल नहीं कर सकता, इसलिए कुछ नहीं भेजा गया। Standard इस्तेमाल करने के लिए “Use Flex processing” बंद करें।",
+      errTimeoutFlex: "Flex जवाब में बहुत ज़्यादा समय लगा, इसलिए उसे रोक दिया गया। फिर भी उसका शुल्क लग सकता है। दोबारा भेजने से पहले अपना इस्तेमाल देख लें।",
+      errCutOffFlex: "Flex जवाब कोई भी शब्द आने से पहले ही कट गया। फिर भी उसका शुल्क लग सकता है। दोबारा भेजने से पहले अपना इस्तेमाल देख लें।",
+      errUnreachableFlex: "Flex जवाब के दौरान {who} से संपर्क नहीं हो सका। फिर भी उसका शुल्क लग सकता है। दोबारा भेजने से पहले अपना इस्तेमाल देख लें।",
       errFinetuneAsleep: "फ़ाइन-ट्यून सो रहा है। मैसेज बॉक्स के ऊपर जगाएँ पर टैप करें, फिर से भेजें।",
       errFinetuneWaking: "फ़ाइन-ट्यून अभी जाग रहा है (इसमें कुछ मिनट लगते हैं)। थोड़ी देर में फिर से कोशिश करें।",
       errLocalUnreachable: "लोकल मॉडल अभी जवाब नहीं दे रहा। जिस कंप्यूटर पर यह चलता है वह स्लीप में हो सकता है, या उसका मॉडल सर्वर बंद हो सकता है। उसे जगाकर फिर से कोशिश करें, या कोई दूसरा इंजन चुनें।",
@@ -1830,6 +1939,7 @@
       resetEmpty: "आपका कम्पैनियन प्रॉम्प्ट खाली है, इसलिए कॉपी करने को कुछ नहीं था।",
       pillAsleep: "फ़ाइन-ट्यून सो रहा है",
       pillAsleepNone: "फ़ाइन-ट्यून सो रहा है · आज कोई मिनट बाकी नहीं",
+      pillWakeFailed: "Azure फ़ाइन-ट्यून को पूरी तरह जगा नहीं सका, इसलिए उसे फिर सुला दिया गया। सिर्फ़ जगाने के मिनट इस्तेमाल हुए। फिर से जगाएँ आज़माएँ।",
       pillWake: "जगाएँ ({min})",
       pillWaking: "जगा रहे हैं…",
       pillWakingText: "फ़ाइन-ट्यून को जगा रहे हैं… इसमें कुछ मिनट लगते हैं",
@@ -1947,7 +2057,11 @@
       engine_save_failed: 'errEngineSave',
       local_check_failed: 'errLocalCheck',
       finetune_needs_password: 'errFtNeedsPassword',
-      finetune_switch_error: 'errFtSwitch'
+      finetune_switch_error: 'errFtSwitch',
+      flex_busy: 'errFlexBusy',
+      flex_cancelled: 'errFlexCancelled',
+      flex_still_busy: 'errFlexStillBusy',
+      openai_flex_unsupported: 'errOpenaiFlexUnsupported'
     };
     if (simple[code]) return t(simple[code]);
     if (/^(openai|azure|finetune|local)_unreachable$/.test(code)) return t('errUnreachable', { who: who(code.split('_')[0]) });
@@ -1968,9 +2082,12 @@
     return '';
   }
 
-  function errorText(error) {
+  // `fallback`: the page's own words for a failure the Pod didn't explain
+  // (her current portal says a reply may still have been charged).
+  function errorText(error, fallback) {
     const info = error instanceof PodError ? error.info : error && error.info ? error.info : null;
     if (!info) {
+      if (fallback) return String(fallback);
       // fetch() itself failed: no answer from the portal's server at all.
       if (error && error.name === 'TypeError') return t('errNoServer');
       return t('errGeneric');
@@ -1979,6 +2096,13 @@
     const status = Number(info.status) || 0;
     const label = who(info.engine);
     if (status === 401 || code === 'signed_out') return t('errSignedOut');
+    // A Flex reply that stopped without finishing may still be charged, so
+    // these say to check usage instead of "try again".
+    if (info.flex === true && !info.flexCapacity) {
+      if (code === 'reply_timeout' || (code === 'openai_error' && status === 504)) return t('errTimeoutFlex');
+      if (code === 'cut_off') return t('errCutOffFlex');
+      if (code === 'openai_unreachable') return t('errUnreachableFlex', { who: label });
+    }
     if (code === 'cut_off') return t('errCutOff');
     if (code === 'empty_reply') return t('errEmpty', { who: label });
     const own = podMessage(code, info);
@@ -2065,6 +2189,7 @@
     check: null, // the last "Check the local model" result
     checking: false,
     sendingThreadId: '', // the chat a message is going out in
+    drawnSide: '', // the side ('main' or 'lab') the controls were last drawn for
     warmup: { controller: null, threadId: '', signature: '', result: null }, // the latest warm-up
     warmupTimer: null,
     lastWakeAt: 0
@@ -2086,6 +2211,73 @@
 
   function inLab(thread) {
     return Boolean((thread || currentThread() || {}).lab);
+  }
+
+  // ── PulseTap and the Lab ────────────────────────────────────────────────
+  // The Lab is for testing: its chats can use their own prompt and engine,
+  // so they may or may not be the companion.
+  // PulseTap (Ellivien's notifications) remembers the chat you're in, so
+  // without this a Lab chat could shape a PulseTap, and a PulseTap could land
+  // in a Lab chat. PulseTap's own code isn't changed: the Pod steps in front
+  // of two of its steps, and only for the Lab. It finds them by name:
+  // queuePulseTapContextSync (named in PulseTap's guide) and
+  // addPulseTapMessageToCurrentThread(pulseTap), which adds a PulseTap to the
+  // chat pulseTap.threadId names (PulseTap's guide leaves that one to each
+  // install, so integrations/pulsetap/README.md asks for this name). If a
+  // portal names them differently, nothing changes.
+  function threadById(id) {
+    try {
+      // eslint-disable-next-line no-undef
+      if (id && typeof threads === 'object' && threads && threads[id]) return threads[id];
+    } catch {
+      // Not on the portal page (tests).
+    }
+    return null;
+  }
+
+  // The most recently used chat that isn't in the Lab.
+  function latestMainThreadId() {
+    try {
+      // eslint-disable-next-line no-undef
+      if (typeof threads !== 'object' || !threads) return null;
+      // eslint-disable-next-line no-undef
+      const main = Object.keys(threads).filter((id) => threads[id] && !threads[id].lab);
+      // eslint-disable-next-line no-undef
+      main.sort((a, b) => (threads[b].updated || 0) - (threads[a].updated || 0));
+      return main[0] || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function guardPulseTap() {
+    // 1. While you're in the Lab, PulseTap keeps the last normal chat it saw.
+    const sync = root.queuePulseTapContextSync;
+    if (typeof sync === 'function' && !sync.escapePodLab) {
+      const guarded = function (...args) {
+        if (inLab()) return undefined;
+        return sync.apply(this, args);
+      };
+      guarded.escapePodLab = true;
+      root.queuePulseTapContextSync = guarded;
+    }
+    // 2. A PulseTap that would land in a Lab chat goes to the latest normal chat.
+    const add = root.addPulseTapMessageToCurrentThread;
+    if (typeof add === 'function' && !add.escapePodLab) {
+      const guarded = function (pulseTap, ...rest) {
+        if (pulseTap && typeof pulseTap === 'object') {
+          const target = threadById(pulseTap.threadId) || currentThread();
+          if (target && target.lab) {
+            const mainId = latestMainThreadId();
+            if (!mainId) throw new Error('Open a normal chat (not the Lab) to add this PulseTap.');
+            pulseTap = { ...pulseTap, threadId: mainId };
+          }
+        }
+        return add.call(this, pulseTap, ...rest);
+      };
+      guarded.escapePodLab = true;
+      root.addPulseTapMessageToCurrentThread = guarded;
+    }
   }
 
   // The thread list shows the main chats or the Lab's, never both.
@@ -2306,7 +2498,7 @@
     if (!main) return null;
     const time = typeof root.getLocalTimeContext === 'function' ? String(root.getLocalTimeContext() || '') : '';
     const prompt = systemPrompt(main);
-    return [{ role: 'system', content: time ? `${prompt}\n\n${time}` : prompt }, ...nextWindow(thread)];
+    return sendable([{ role: 'system', content: time ? `${prompt}\n\n${time}` : prompt }, ...nextWindow(thread)]);
   }
 
   function warmupSignature(thread, messages) {
@@ -2496,6 +2688,16 @@
     container.scrollTop = container.scrollHeight;
   }
 
+  // Only who said it and what was said go to the engine. Saved messages keep
+  // their own notes (Ellivien's Password + KV timestamps, the Lab's speed-test
+  // and setup notes), which OpenAI refuses. The server cleans them again
+  // (engines.cjs, providerMessages).
+  function sendable(messages) {
+    return (Array.isArray(messages) ? messages : []).map((message) =>
+      message && typeof message === 'object' ? { role: message.role, content: message.content } : message
+    );
+  }
+
   async function readJson(response) {
     try {
       return await response.json();
@@ -2509,7 +2711,10 @@
      options: messages, reasoningEffort, verbosity (as Ellivien's page sends
      them); thread (the chat it's for); typing (the typing dots); container
      (#messages); render (the page's renderMessageMarkup); signal (optional,
-     Ellivien Voice Mode's cancel). Throws a PodError when no words arrived;
+     Ellivien Voice Mode's cancel); useFlex and chooseFlexRetry (optional,
+     from Ellivien's current portal: her "Use Flex processing" choice for this
+     message, and her "Flex is busy" dialog). The reply is drawn only if its
+     chat is still open; it's returned either way. Throws a PodError when no words arrived;
      words that did arrive are kept, with a note saying what happened. A
      cancelled reply is removed and the cancel is thrown as it came. Speed numbers and the Lab setup wait in
      replyExtras() for the page to save with the reply.
@@ -2524,7 +2729,54 @@
     }
   }
 
+  /*
+     Flex, as on Ellivien's page: Standard unless chosen. Flex being busy
+     (nothing charged) never retries by itself: her dialog asks whether to
+     try Flex again after the suggested wait, use Standard for this message
+     only, or cancel, up to FLEX_MAX_RETRIES times. Her choice (useFlex) is
+     for OpenAI; Azure, the fine-tune and the local model ignore it.
+  */
   async function sendReply(opts) {
+    const flex = {
+      // Sent only when the page is Ellivien's current portal (it passes her
+      // choice); an older page sends exactly what it always did.
+      openai: typeof opts.useFlex === 'boolean' ? opts.useFlex : undefined
+    };
+    const choose = flexChooser(opts);
+    const signal = opts.signal || null;
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await sendOnce(opts, flex);
+      } catch (error) {
+        const info = error instanceof PodError ? error.info : null;
+        if (!info || info.flexCapacity !== true || !choose) throw error;
+        if (attempt >= FLEX_MAX_RETRIES) throw new PodError({ errorCode: 'flex_still_busy', engine: info.engine });
+        const suggested = Number(info.retryMs);
+        const delay = info.retryMs !== null && info.retryMs !== undefined && Number.isFinite(suggested) && suggested >= 0
+          ? suggested
+          : 1000 * 2 ** attempt + Math.random() * 500;
+        const choice = await choose(delay);
+        if (signal && signal.aborted) throw signal.reason || Object.assign(new Error('The reply was cancelled'), { name: 'AbortError' });
+        if (choice === 'retry') continue;
+        if (choice === 'standard') {
+          // Full price for this message only.
+          flex.openai = false;
+          continue;
+        }
+        throw new PodError({ errorCode: 'flex_cancelled', engine: info.engine });
+      }
+    }
+  }
+
+  // Ellivien's "Flex is busy" dialog: passed in by the page's edit, or found
+  // on the page (a function her index.html defines). null on older pages.
+  function flexChooser(opts) {
+    if (typeof opts.chooseFlexRetry === 'function') return opts.chooseFlexRetry;
+    if (typeof root.chooseFlexRetry === 'function') return (delay) => root.chooseFlexRetry(delay);
+    return null;
+  }
+
+  async function sendOnce(opts, flex) {
     const doc = opts.document || root.document;
     const fetcher = opts.fetch || root.fetch.bind(root);
     const render = opts.render || ((text) => String(text));
@@ -2532,6 +2784,13 @@
     const thread = opts.thread || currentThread();
     const lab = inLab(thread);
     const sentAt = Date.now();
+    // A slow reply (Flex especially) can arrive after you've opened another
+    // chat. It's still saved to its own chat, but drawn only if that chat is
+    // the one showing, as on Ellivien's page.
+    const stillOpen = () => {
+      const open = currentThread();
+      return !thread || !open || open === thread || (open.id !== undefined && open.id === thread.id);
+    };
     // Ellivien Voice Mode cancels a turn (closing voice mode, talking over
     // the reply) with an AbortSignal. A cancelled reply leaves nothing behind.
     const signal = opts.signal || null;
@@ -2555,12 +2814,15 @@
     const labEngine = lab && state.engineStatus && state.engineStatus.canSwitch ? labSettings().engine : '';
     // The Lab's MemFrags switch, as it was when this message was sent.
     const memfrags = lab && memfragsConnected() ? memfragsOn() : null;
+    const useFlex = flex && flex.openai !== undefined ? { useFlex: flex.openai } : {};
+    const messages = sendable(opts.messages);
     const body = JSON.stringify({
-      messages: opts.messages,
+      messages,
       reasoningEffort: opts.reasoningEffort,
       verbosity: opts.verbosity,
       ...(labEngine ? { engine: labEngine } : {}),
-      ...(memfrags === false ? { memfrags: false } : {})
+      ...(memfrags === false ? { memfrags: false } : {}),
+      ...useFlex
     });
     const removeTyping = () => {
       if (opts.typing && typeof opts.typing.remove === 'function') opts.typing.remove();
@@ -2571,29 +2833,48 @@
     };
 
     if (!lab && chooseRoute(engine, style) === 'openai') {
-      // Ellivien's own route, the same request her page always sent.
+      // Ellivien's own route, the same request her page sends (with her
+      // Flex choice, on her current portal).
+      const flexSent = useFlex.useFlex === true;
       const response = await fetcher(ROUTES.openai, {
         method: 'POST',
         headers: authHeaders({ 'Content-Type': 'application/json' }),
-        body,
+        body: JSON.stringify({ messages, reasoningEffort: opts.reasoningEffort, verbosity: opts.verbosity, ...useFlex }),
         ...(signal ? { signal } : {})
       });
       const data = await readJson(response);
       if (cancelled()) throw cancelError();
       if (!response.ok) {
+        // Her proxy's word for Flex being busy (nothing charged).
+        if (flexSent && response.status === 429 && data.flexCapacity === true) {
+          throw new PodError({
+            errorCode: 'flex_busy',
+            status: 429,
+            engine: 'openai',
+            flex: true,
+            flexCapacity: true,
+            retryMs: typeof data.retryMs === 'number' ? data.retryMs : null
+          });
+        }
+        if (flexSent && response.status === 400 && data.error === 'Invalid Flex selection') {
+          throw new PodError({ errorCode: 'openai_flex_unsupported', status: 400, engine: 'openai' });
+        }
         throw new PodError({
           error: typeof data.error === 'string' ? data.error : '',
           errorCode: response.status === 401 ? 'signed_out' : 'openai_error',
           status: response.status,
-          engine: 'openai'
+          engine: 'openai',
+          ...(flexSent ? { flex: true } : {})
         });
       }
       const text = data.message || (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content);
       if (!text) throw new PodError({ errorCode: 'empty_reply', engine: 'openai' });
       removeTyping();
-      const shown = makeBubble(doc, container, render);
-      shown.show(text);
-      addReadAloud(shown.div, text);
+      if (stillOpen()) {
+        const shown = makeBubble(doc, container, render);
+        shown.show(text);
+        addReadAloud(shown.div, text);
+      }
       return text;
     }
 
@@ -2617,6 +2898,7 @@
     let bubble = null;
     let finished = false;
     let cutOff = false;
+    let cutOffFlex = false;
     let problem = null;
     let firstWordAt = 0;
     let model = '';
@@ -2626,7 +2908,7 @@
       if (event.event === 'message' && event.data && typeof event.data.text === 'string') {
         if (!firstWordAt && event.data.text) firstWordAt = Date.now();
         text += event.data.text;
-        if (style === 'as-written' && text) {
+        if (style === 'as-written' && text && (bubble || stillOpen())) {
           if (!bubble) {
             removeTyping();
             bubble = makeBubble(doc, container, render);
@@ -2639,7 +2921,10 @@
         finished = true;
         if (event.data && event.data.model) model = String(event.data.model);
         if (event.data && event.data.timings) timings = event.data.timings;
-      } else if (event.event === 'cut-off') cutOff = true;
+      } else if (event.event === 'cut-off') {
+        cutOff = true;
+        if (event.data && event.data.flex === true) cutOffFlex = true;
+      }
       else if (event.event === 'pod-error') problem = Object.assign({ engine: answeredBy }, event.data);
     };
 
@@ -2676,16 +2961,19 @@
 
     if (!text) {
       if (problem) throw new PodError(problem);
-      if (cutOff) throw new PodError({ errorCode: 'cut_off', engine: answeredBy });
+      if (cutOff) throw new PodError({ errorCode: 'cut_off', engine: answeredBy, ...(cutOffFlex ? { flex: true } : {}) });
       throw new PodError({ errorCode: 'empty_reply', engine: answeredBy });
     }
 
     removeTyping();
-    if (!bubble) {
+    const drawn = stillOpen();
+    if (!bubble && drawn) {
       bubble = makeBubble(doc, container, render);
     }
-    bubble.show(text);
-    addReadAloud(bubble.div, text);
+    if (drawn) {
+      bubble.show(text);
+      addReadAloud(bubble.div, text);
+    }
 
     const speedTest = timing
       ? buildSpeedTest({ sentAt, firstWordAt, doneAt, engine: answeredBy, model, timings, failed: problem ? 'stopped' : cutOff ? 'cut off' : '', dropped: Boolean(state.lastWindow && state.lastWindow.local && state.lastWindow.dropped) })
@@ -2703,10 +2991,10 @@
     if (speedTest) extras.speedTest = speedTest;
     if (lab) extras.labSetup = labSetupStamp(answeredBy, model, memfrags);
     if (Object.keys(extras).length) keep(extras);
-    if (speedTest) addSpeedLine(doc, container, speedTest);
+    if (speedTest && drawn) addSpeedLine(doc, container, speedTest);
 
-    if (problem) addNote(doc, container, t('noteStopped', { error: errorText(new PodError(problem)) }));
-    else if (cutOff) addNote(doc, container, t('noteCutOff'));
+    if (drawn && problem) addNote(doc, container, t('noteStopped', { error: errorText(new PodError(problem)) }));
+    else if (drawn && cutOff) addNote(doc, container, t('noteCutOff'));
     return text;
   }
 
@@ -2874,7 +3162,13 @@
   }
 
   function afterRender() {
+    guardPulseTap();
     settleSide();
+    // The page drew a chat from the other side than the controls show: for
+    // example a Lab chat opened just after the password was entered (the
+    // controls were first drawn behind the password screen, before any chat
+    // was open). Draw them again for this side.
+    if (state.drawnSide !== (inLab() ? 'lab' : 'main')) drawControls();
     // A chat was opened (or drawn again): warm it up if it isn't already.
     scheduleWarmup();
     const doc = root.document;
@@ -3256,7 +3550,7 @@
   // The fine-tune pill, as data (rendered by renderPill).
   function pillView(status, extra) {
     const busy = Boolean(extra && extra.busy);
-    const problem = (extra && extra.problem) || '';
+    const problem = (extra && extra.problem) || (status && status.wakeFailed ? t('pillWakeFailed') : '');
     if (!status || status.configured !== true) return { hidden: true };
     if (status.freeHosting) {
       // Free hosting (Developer): no minutes, and it rebuilds itself.
@@ -3266,7 +3560,8 @@
       if (status.state === 'waking') {
         return { hidden: false, text: t(status.refreshing ? 'pillRefreshing' : 'pillWakingText'), button: null, busy, problem };
       }
-      return { hidden: false, text: t('pillAwakeFree'), button: { action: 'sleep', label: busy ? t('pillSleeping') : t('pillSleep') }, busy, problem };
+      // No Sleep button: hosting costs nothing, so it simply stays awake.
+      return { hidden: false, text: t('pillAwakeFree'), button: null, busy, problem };
     }
     if (status.state === 'asleep') {
       return status.canWake
@@ -3550,11 +3845,17 @@
   }
 
   function render() {
+    drawControls();
+    // A changed engine, window or prompt may need a fresh warm-up.
+    scheduleWarmup();
+  }
+
+  // The Pod's own controls, for the side (main or Lab) of the chat showing.
+  function drawControls() {
     renderSetting();
     renderLabButton();
     renderPill();
-    // A changed engine, window or prompt may need a fresh warm-up.
-    scheduleWarmup();
+    state.drawnSide = inLab() ? 'lab' : 'main';
   }
 
   function mainPrompt() {
@@ -3811,6 +4112,8 @@
     });
   }
 
+  guardPulseTap();
+
   root.EscapePod = Object.freeze({
     VERSION,
     getReply,
@@ -3836,6 +4139,7 @@
       PodError,
       createEventReader,
       chooseRoute,
+      sendable,
       pillView,
       engineView,
       styleView,
