@@ -104,21 +104,6 @@ first. It fixes a bug where a brand-new device made a blank chat before
 trying to restore your chats from the cloud, so they never came back by
 themselves.
 
-**With Ellivien Voice Mode:** tested with
-[Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode) at
-commit `618e45c` on the current portal (v0.1.5), and at commit `849694d` on
-an older one, each wired in with a shared `sendPortalTurn()`. Spoken
-turns go through the Pod's engine like typed ones, replies keep their
-read-aloud button, and closing voice mode stops a reply that's still being
-written. Without Voice Mode, nothing changes.
-
-**With Ellivien PulseTap:** tested with
-[Ellivien PulseTap](https://github.com/ellivien/ellivien-pulsetap) at commit
-`1439a29` on the current portal (v0.1.5), on its own and alongside MemFrags
-and Voice Mode. The awake notification arrives, Lab chats stay out of
-PulseTap, and replies in a chat with a PulseTap in it work as usual.
-Without PulseTap, nothing changes.
-
 **Updating your portal to Ellivien's current version?** Update the portal first
 (her README's "Updating a matching starter" says how), then put the Pod back
 in: copy `escape-pod.js` again and run the install script on both new
@@ -126,6 +111,9 @@ in: copy `escape-pod.js` again and run the install script on both new
 
 It reuses the portal's existing Netlify site, sign-in, Cloudflare Worker and
 sync token. It adds no database, account, Worker or password of its own.
+
+Ellivien's add-ons (MemFrags, Voice Mode, PulseTap) are covered under
+[Optional extras](#optional-extras).
 
 ## I am not technical. Can I still use this?
 
@@ -148,30 +136,29 @@ ZIP.
 
 ## Optional extras
 
-- **[Ellivien PulseTap](https://github.com/ellivien/ellivien-pulsetap):** if your portal
-  has it, the Pod sends a "your companion is awake" notification when the
-  fine-tune finishes waking, and keeps Lab chats out of PulseTap: a Lab test
-  never shapes a PulseTap, and a PulseTap never lands in a Lab chat. Both
-  turn on by themselves (one name matters when installing PulseTap). See
-  [`integrations/pulsetap/README.md`](integrations/pulsetap/README.md).
-  It uses a Netlify background function, which Netlify's current plans
-  include; on an older plan without them, there's simply no notification.
-  PulseTap's own proactive messages don't go through the Pod: they always
-  use PulseTap's own OpenAI model (`PULSETAP_MODEL`), whatever engine the
-  companion is on. If that model is GPT-4o or GPT-4.1, change it before
-  OpenAI retires them on 14 January 2027.
-- **[Ellivien MemFrags](https://github.com/ellivien/ellivien-memfrags):** if
-  your portal has it, connect it so replies through the Pod get your memory
-  fragments too, laid out the fast way for a local model, with a MemFrags
-  switch in the Lab. See
+- **[Ellivien MemFrags](https://github.com/ellivien/ellivien-memfrags):**
+  connect it so your memory fragments reach every engine, laid out the fast
+  way for a local model, with a MemFrags switch in the Lab. See
   [`integrations/memfrags/README.md`](integrations/memfrags/README.md).
 - **[Ellivien Voice Mode](https://github.com/ellivien/ellivien-voice-mode):**
-  if your portal has it, there's nothing extra to install. The Pod's install
-  edits have a "with Voice Mode" version, and the install script picks the
-  one that fits. See
+  nothing extra to install; the install script picks the "with Voice Mode"
+  edits. Spoken turns go through the Pod's engine like typed ones, and voice
+  mode waits for the whole reply before speaking, even with **As it's
+  written**. See
   [`integrations/voice-mode/README.md`](integrations/voice-mode/README.md).
-  Voice mode waits for the whole reply before speaking, even with **As it's
-  written**.
+  Tested with Voice Mode at commit `618e45c` on the current portal and
+  `849694d` on an older one.
+- **[Ellivien PulseTap](https://github.com/ellivien/ellivien-pulsetap):**
+  nothing extra to install. The Pod sends a "your companion is awake"
+  notification when the fine-tune finishes waking (on Netlify plans with
+  background functions, which the current ones all have), and keeps Lab
+  chats out of PulseTap. One function name matters when installing
+  PulseTap; see
+  [`integrations/pulsetap/README.md`](integrations/pulsetap/README.md).
+  PulseTap's own messages always use its own model (`PULSETAP_MODEL`): if
+  that's GPT-4o or GPT-4.1, change it before OpenAI retires them on
+  14 January 2027.
+  Tested with PulseTap at commit `1439a29` on the current portal.
 - **Ellivien Three-Tier Context** isn't connected to the Pod's engines yet.
   If you use it, keep it on OpenAI with "All at once", where it works as
   before.
@@ -231,29 +218,12 @@ choosing.
 
 ## Flex processing
 
-Ellivien's portal offers OpenAI's **Flex processing** when it uses
-`gpt-5.6-sol`: half price, but replies can be slower, and Flex is sometimes
-too busy to answer. Tick **Use Flex processing** (in Display & context), and the Pod uses it for every OpenAI reply, All at once
-and As it's written, and in the Lab. Azure, the fine-tune and the local
-model aren't affected: their GPT-4o and GPT-4.1 models don't offer Flex.
-
-**When Flex is busy,** nothing is charged, and nothing retries by itself.
-Ellivien's box asks what to do: **Retry Flex** (after the wait OpenAI
-suggests), **Use Standard once at full price** (for that one message; the
-next one is Flex again), or **Cancel**. You're offered up to three retries.
-
-**Worth knowing:**
-
-- **Replies still stop at Netlify's 60-second limit,** and Flex is slower,
-  so long replies are more likely to run out of time. If a Flex reply stops
-  without finishing, the Pod says you may still be charged for it: check your
-  usage before sending it again.
-- **A Flex choice is never sent at full price instead.** If the portal's
-  model can't use Flex, the message is refused with a sentence saying why,
-  and nothing is charged.
-- **OpenAI is winding Flex down.** Check
-  [OpenAI's Flex guide](https://developers.openai.com/api/docs/guides/flex-processing/)
-  before relying on it. (Checked 28 December 2026.)
+When Ellivien's portal uses `gpt-5.6-sol`, its **Use Flex processing** box
+(in Display & context) works with every Pod route: half price, but replies
+are slower and Flex is sometimes too busy to answer. Azure, the fine-tune
+and the local model aren't affected, since GPT-4o and GPT-4.1 don't offer
+Flex. Details, including what to expect when Flex is busy:
+[`docs/flex.md`](docs/flex.md).
 
 ## Settings
 
