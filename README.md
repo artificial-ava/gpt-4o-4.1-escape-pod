@@ -73,9 +73,6 @@ experiment with different local models and choose which one will work best.
     Netlify's time limit.
 - **Your portal's language.** Everything the Pod adds follows the Interface
   language you chose in Ellivien's settings, in all 13 of its languages.
-- **Flex processing, if your portal uses GPT-5.6 Sol:** Ellivien's own "Use
-  Flex processing" works with every Pod route. See
-  [Flex processing](#flex-processing).
 
 This is fully compatible with the Ellivien OpenAI Companion Portal, in both
 its basic and Password + KV Sync versions, with or without Ellivien Voice
@@ -108,6 +105,11 @@ themselves.
 (her README's "Updating a matching starter" says how), then put the Pod back
 in: copy `escape-pod.js` again and run the install script on both new
 `index.html` pages. The Pod's server files don't change.
+
+**If your portal's OpenAI engine stays on GPT-5.6 Sol** (with the fine-tune
+or a local model for GPT-4o or GPT-4.1), Ellivien's own "Use Flex
+processing" keeps working through the Pod, as it does in her portal. GPT-4o
+and GPT-4.1 don't offer Flex, so it never applies to them.
 
 It reuses the portal's existing Netlify site, sign-in, Cloudflare Worker and
 sync token. It adds no database, account, Worker or password of its own.
@@ -215,15 +217,6 @@ deployment exists, so these minutes are what decide the cost. The Pod counts
 them from the moment you tap Wake, including the few minutes it takes to
 wake. Check Microsoft's current hourly price for your region before
 choosing.
-
-## Flex processing
-
-When Ellivien's portal uses `gpt-5.6-sol`, its **Use Flex processing** box
-(in Display & context) works with every Pod route: half price, but replies
-are slower and Flex is sometimes too busy to answer. Azure, the fine-tune
-and the local model aren't affected, since GPT-4o and GPT-4.1 don't offer
-Flex. Details, including what to expect when Flex is busy:
-[`docs/flex.md`](docs/flex.md).
 
 ## Settings
 

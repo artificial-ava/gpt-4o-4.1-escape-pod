@@ -2,30 +2,22 @@
 
 ## 1.1.0 (28 December 2026)
 
-Works with Ellivien's portal from v0.1.4 (25 December 2026, with optional
-Flex processing) to v0.1.5, her current release, as well as with v0.1.3.
+Works with Ellivien's portal from v0.1.4 (25 December 2026) to v0.1.5, her
+current release, as well as with v0.1.3.
 
 ### Added
 
-- **Flex processing with every Pod route.** Ellivien's own **Use Flex
-  processing** (OpenAI, `gpt-5.6-sol`) now works with All at once, As it's
-  written and the Lab, and Flex being busy opens her own "Flex is busy" box:
-  Retry Flex after the suggested wait, Standard once at full price (for that
-  message only), or Cancel, up to three retries, never a retry by itself.
-  Azure, the fine-tune and the local model ignore it.
+- **Works with Ellivien's Flex option.** On a portal whose OpenAI engine is
+  GPT-5.6 Sol, her "Use Flex processing" (and her "Flex is busy" box) keeps
+  working through the Pod. It never applies to GPT-4o or GPT-4.1.
 - **Edits 1 and 2 have a "current portal" version** (one for both the
   basic and Password + KV pages), which the install script picks by itself.
   Pages from before 25 December 2026 use the other versions, as before.
 
 ### Changed
 
-- **A Flex choice is never sent at full price instead.** If the portal's
-  model can't use Flex (or the portal is from before 25 December 2026), the
-  message is refused with a sentence saying why, and nothing is charged.
-- **A Flex reply that stops without finishing** (Netlify's time limit, a
-  lost connection) says you may still be charged and to check usage before
-  resending, instead of "try again". Failures the Pod can't explain use
-  Ellivien's own wording on her current portal.
+- **Failures the Pod can't explain** use Ellivien's own wording on her
+  current portal.
 - **Voice Mode on the current portal:** Edits 1 and 2 have a "current portal
   with Voice Mode" version, built and tested against a real install
   (Ellivien's v0.1.5, both pages). In a spoken turn, Voice Mode's stop signal

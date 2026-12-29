@@ -157,7 +157,8 @@ on a local copy or an owner-approved preview:
 10. With Voice Mode: a spoken message is answered by the chosen engine, the
     reply has its read-aloud button, and closing voice mode while it's
     being written stops it.
-11. In the current portal: with **Use Flex processing** ticked, an OpenAI
+11. Only if the portal's OpenAI engine is `gpt-5.6-sol`: with **Use Flex
+    processing** ticked, an OpenAI
     message is answered as before (OpenAI's usage page shows it as Flex). If
     Flex is busy, Ellivien's "Flex is busy" box appears and nothing retries
     by itself.
