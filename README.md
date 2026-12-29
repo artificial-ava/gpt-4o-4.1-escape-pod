@@ -95,16 +95,12 @@ recognises which one your page is.
 | The fine-tune's Wake / Sleep switch | — | ✓ |
 | The Lab, with its own engine choice | Lab uses the portal's engine | ✓ |
 
-**Using the Password + KV Sync version from before v0.1.3?** Update it to
-[v0.1.3](https://github.com/ellivien/ellivien-openai-portal/releases/tag/v0.1.3)
-first. It fixes a bug where a brand-new device made a blank chat before
-trying to restore your chats from the cloud, so they never came back by
-themselves.
-
-**Updating your portal to Ellivien's current version?** Update the portal first
-(her README's "Updating a matching starter" says how), then put the Pod back
-in: copy `escape-pod.js` again and run the install script on both new
-`index.html` pages. The Pod's server files don't change.
+**Using an older version of the portal?** Update it to Ellivien's
+[current release](https://github.com/ellivien/ellivien-openai-portal/releases/latest)
+first (her README's "Updating a matching starter" says how), then install
+the Pod. If the Pod is already in, put it back after updating: copy
+`escape-pod.js` again and run the install script on both new `index.html`
+pages. The Pod's server files don't change.
 
 **If your portal's OpenAI engine stays on GPT-5.6 Sol** (with the fine-tune
 or a local model for GPT-4o or GPT-4.1), Ellivien's own "Use Flex
@@ -164,6 +160,8 @@ ZIP.
 - **Ellivien Three-Tier Context** isn't connected to the Pod's engines yet.
   If you use it, keep it on OpenAI with "All at once", where it works as
   before.
+- **Ellivien Temporary Image Uploads, Vector Memory and Live Context:**
+  support for these newer add-ons is coming soon.
 
 ## Setting up the engines
 
